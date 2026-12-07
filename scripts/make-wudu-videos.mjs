@@ -1,10 +1,11 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
 const VIDEO_DIR = path.join(ROOT, "public", "videos", "wudu");
 const IMAGE_DIR = path.join(ROOT, "public", "images", "wudu");
+const PADDED_DIR = "/tmp/wudu-padded";
 const GEMINI_BIN =
   process.env.GEMINI_API_BIN || "/Users/ilyassultan/.local/bin/gemini-api";
 const CONCURRENCY = 3;
@@ -33,7 +34,7 @@ function loadDotEnv() {
 }
 
 const BASE_INSTRUCTION =
-  "Use this image as both the starting frame and the final frame. Keep the exact same soft watercolor storybook character design, clothing, facial features, proportions, and clean bright background. Smooth, gentle, calm 2D watercolor animation with clear hand, arm, and water movement. No text, no letters, no watermarks, silent.";
+  "Use this image as both the starting frame and the final frame. Keep the exact same soft watercolor storybook character design, clothing, facial features, proportions, and clean bright background. Keep the entire child's head, cap or hijab, arms, hands, and feet completely inside the frame with generous white margin on all sides; never zoom in or crop. Smooth, gentle, calm 2D watercolor animation with clear hand, arm, and water movement. No text, no letters, no watermarks, silent.";
 
 const WUDU_VIDEOS = [
   {
@@ -102,7 +103,7 @@ const WUDU_VIDEOS = [
     slug: "11-wash-left-foot",
     image: "11-wash-left-foot.webp",
     motion:
-      "Clear water flows softly over Noor's left foot and ankle while her hands gently wash the top, toes, and ankle cleanly, returning smoothly to the starting pose.",
+      "Clear water flows softly over the child's left foot and ankle while their hands gently wash the top, toes, and ankle cleanly, returning smoothly to the starting pose.",
   },
   {
     slug: "12-wudu-finish",
@@ -112,8 +113,25 @@ const WUDU_VIDEOS = [
   },
 ];
 
+function preparePadded16x9(imagePath, slug) {
+  fs.mkdirSync(PADDED_DIR, { recursive: true });
+  const paddedPath = path.join(PADDED_DIR, `${slug}.jpg`);
+  execFileSync(
+    "/usr/bin/sips",
+    ["-s", "format", "jpeg", "-Z", "720", imagePath, "--out", paddedPath],
+    { stdio: "pipe" }
+  );
+  execFileSync(
+    "/usr/bin/sips",
+    ["--padToHeightWidth", "720", "1280", "--padColor", "FFFFFF", paddedPath],
+    { stdio: "pipe" }
+  );
+  return paddedPath;
+}
+
 function runGeminiVideo(item) {
   const imagePath = path.join(IMAGE_DIR, item.image);
+  const paddedPath = preparePadded16x9(imagePath, item.slug);
   const outPath = path.join(VIDEO_DIR, `${item.slug}.mp4`);
   const prompt = `${item.motion} ${BASE_INSTRUCTION}`;
   const body = JSON.stringify({
@@ -132,9 +150,9 @@ function runGeminiVideo(item) {
     "-m",
     "gemini-omni-1.2-flash",
     "-i",
-    imagePath,
+    paddedPath,
     "-i",
-    imagePath,
+    paddedPath,
     "--body",
     body,
     "--out",

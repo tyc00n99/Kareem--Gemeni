@@ -576,6 +576,68 @@
   box-shadow: none;
 }
 
+/* ===== Stepping-Stone Path Progress Component ===== */
+.wudu-path-card {
+  background-color: var(--wudu-surface);
+  border: 1px solid var(--wudu-border);
+  box-shadow: 0 8px 22px -14px rgba(37, 120, 181, 0.18);
+}
+
+.wudu-path-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.wudu-path-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes wudu-path-shimmer {
+  0%, 100% {
+    transform: translateX(0px);
+    opacity: 0.48;
+  }
+  50% {
+    transform: translateX(10px);
+    opacity: 0.78;
+  }
+}
+
+.wudu-path-shimmer {
+  animation: wudu-path-shimmer 7.5s ease-in-out infinite;
+}
+
+@keyframes wudu-stone-hop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  45% {
+    transform: translateY(-16px);
+  }
+}
+
+.wudu-path-char {
+  transition: transform 400ms ease-in-out;
+}
+
+.wudu-path-hop {
+  animation: wudu-stone-hop 400ms ease-in-out 1;
+}
+
+/* Softer, slightly darker palette when "Dim the light" or reduce motion is active */
+.wudu-path-dim {
+  box-shadow: none;
+  border-color: #a4bdcf;
+  filter: brightness(0.9) saturate(0.75);
+}
+
+.wudu-path-still *,
+.wudu-theme.calm .wudu-path-card *,
+.wudu-theme.dim .wudu-path-card * {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* Respect OS high-contrast mode */
 @media (prefers-contrast: more) {
   .wudu-theme {

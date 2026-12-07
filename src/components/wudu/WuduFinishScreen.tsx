@@ -4,6 +4,7 @@ import { ArrowLeft, Home, RotateCcw, Square, Volume2 } from "lucide-react";
 import { getServerVoiceState, getVoiceState, speak, speakNow, stopSpeaking, subscribeVoice } from "@/lib/speech";
 import { getClipVolume } from "@/lib/voice";
 import { WuduAnimatedArt } from "@/components/wudu/WuduAnimatedArt";
+import { SteppingStonePath, type PathCharacter, type SteppingStoneStep } from "@/components/wudu/SteppingStonePath";
 import { toast } from "sonner";
 import "@/components/wudu/wudu.css";
 
@@ -14,19 +15,29 @@ import "@/components/wudu/wudu.css";
 export function WuduFinishScreen({
   lessonTitle,
   quiet,
+  skipInitialSpeak = false,
+  steps,
+  character = "kareem",
+  reducedMotion = false,
+  dim = false,
   onAgain,
 }: {
   lessonTitle: string;
   quiet?: boolean;
+  skipInitialSpeak?: boolean;
+  steps?: SteppingStoneStep[];
+  character?: PathCharacter;
+  reducedMotion?: boolean;
+  dim?: boolean;
   onAgain: () => void;
 }) {
   const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
   const spokenCompletion = "MashaAllah! Great job!";
 
   useEffect(() => {
-    if (!quiet) speak(spokenCompletion);
+    if (!quiet && !skipInitialSpeak) speak(spokenCompletion);
     return () => stopSpeaking();
-  }, [quiet]);
+  }, [quiet, skipInitialSpeak]);
 
   function handleHear() {
     if (voiceState !== "idle") {
@@ -42,6 +53,19 @@ export function WuduFinishScreen({
 
   return (
     <div className="space-y-4 pt-1">
+      {steps && steps.length > 0 && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-lg font-bold text-[var(--wudu-muted)] md:text-xl">{lessonTitle}</p>
+          <SteppingStonePath
+            steps={steps}
+            current={steps.length - 1}
+            completed
+            character={character}
+            reducedMotion={reducedMotion}
+            dim={dim}
+          />
+        </div>
+      )}
       <section className="wudu-step-enter wudu-card flex flex-col items-center gap-4 p-4 text-center md:grid md:grid-cols-[1.15fr_1fr] md:items-center md:gap-8 md:p-6 md:text-left">
         <div className="wudu-art-frame flex h-[36dvh] max-h-[340px] min-h-[210px] w-full items-center justify-center overflow-hidden p-2 md:h-[48dvh] md:max-h-[420px] md:p-3">
           <WuduAnimatedArt

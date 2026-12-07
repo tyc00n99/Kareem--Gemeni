@@ -123,7 +123,13 @@ export function WuduAnimatedArt({
         !isPlaying ? "wudu-paused" : ""
       }`}
     >
-      <div className="relative flex aspect-square h-full max-h-full max-w-full items-center justify-center">
+      <div
+        className={
+          showVideo
+            ? "relative flex size-full items-center justify-center"
+            : "relative flex aspect-square h-full max-h-full max-w-full items-center justify-center"
+        }
+      >
         {showVideo ? (
           <video
             ref={videoRef}
@@ -134,7 +140,7 @@ export function WuduAnimatedArt({
             playsInline
             onError={() => setVideoFailed(true)}
             aria-label={alt}
-            className="size-full rounded-2xl object-contain mix-blend-multiply"
+            className="max-h-full max-w-full rounded-2xl object-contain mix-blend-multiply"
           />
         ) : (
           <WuduIllustration

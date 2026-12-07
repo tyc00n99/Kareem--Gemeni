@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, LoaderCircle, Square, Volume2 } from "lucide-react";
@@ -18,6 +18,8 @@ import {
 } from "@/lib/speech";
 import { getClipVolume } from "@/lib/voice";
 import { useAttempts, useAwardToken, useChildSettings, useChildSteps, useLearningProfile } from "@/hooks/use-kid";
+import { useMe } from "@/hooks/use-me";
+import { SteppingStonePath, type PathCharacter } from "@/components/wudu/SteppingStonePath";
 import { WuduAnimatedArt } from "@/components/wudu/WuduAnimatedArt";
 import { WuduFinishScreen } from "@/components/wudu/WuduFinishScreen";
 import { resolveWuduArt } from "@/components/wudu/wudu-art";
@@ -34,6 +36,7 @@ import "@/components/wudu/wudu.css";
  */
 export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId: string }) {
   const navigate = useNavigate();
+  const { data: me } = useMe();
   const { data: attempts } = useAttempts(childId);
   const { data: settings } = useChildSettings(childId);
   const { data: profile } = useLearningProfile(childId);
@@ -49,6 +52,21 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
   const exp = deriveExperience(settings, profile);
   const quiet = !exp.autoSpeech;
   const reduced = exp.reduced;
+  const character: PathCharacter = /noor/i.test(
+    `${me?.profile?.display_name ?? ""} ${me?.profile?.kid_username ?? ""}`,
+  )
+    ? "noor"
+    : "kareem";
+  const pathSteps = useMemo(
+    () =>
+      steps.map((s, idx) => ({
+        key: s.key,
+        text: s.text,
+        emoji: s.emoji,
+        action: resolveWuduArt(lesson.id, s, idx).action,
+      })),
+    [steps, lesson.id],
+  );
 
   const lessonAttempts = useMemo(
     () =>
@@ -61,7 +79,9 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const [i, setI] = useState(0);
   const [done, setDone] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [skipFinishSpeak, setSkipFinishSpeak] = useState(false);
+  const [saving] = useState(false);
+  const spokenKeyRef = useRef<string | null>(null);
 
   const step = steps[i];
   const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
@@ -72,9 +92,19 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
     [step?.key, i, sessionId],
   );
 
-  // Automatic gentle narration when enabled
+  function speakStepImmediate(targetStep: (typeof steps)[number] | undefined, stepKey: string) {
+    if (!targetStep || quiet || getClipVolume() === 0) return;
+    spokenKeyRef.current = stepKey;
+    if (targetStep.arabic) speakStep(targetStep.say ?? targetStep.text, targetStep.arabic);
+    else speakNow(targetStep.say ?? targetStep.text, "en");
+  }
+
+  // Automatic gentle narration when enabled (skips if already triggered synchronously by Next/Back tap)
   useEffect(() => {
     if (done || !step || quiet) return;
+    const stepKey = `${sessionId}-${i}`;
+    if (spokenKeyRef.current === stepKey) return;
+    spokenKeyRef.current = stepKey;
     speak(step.say ?? step.text, "en", step.arabic);
     return () => stopSpeaking();
   }, [done, quiet, step?.say, step?.text, step?.arabic, i, sessionId]);
@@ -116,39 +146,53 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
   function handleBack() {
     stopSpeaking();
     if (i > 0) {
-      setI(i - 1);
+      const prevIdx = i - 1;
+      setI(prevIdx);
+      speakStepImmediate(steps[prevIdx], `${sessionId}-${prevIdx}`);
       return;
     }
     navigate({ to: "/kid/section/$sectionId", params: { sectionId: "wudu" } });
   }
 
-  async function handleNext() {
+  function handleNext() {
     if (!step || saving) return;
-    setSaving(true);
     stopSpeaking();
-    try {
-      await supabase.from("attempts").insert({
-        child_id: childId,
-        lesson_id: lesson.id,
-        session_id: sessionId,
-        step_index: i,
-        step_key: step.key!,
-        prompt_level: startPrompt,
-        correct: true,
-        opportunities: 1,
-      });
-      if (i + 1 < steps.length) {
-        setI(i + 1);
-      } else {
-        if (profile?.token_board !== false) {
-          await award();
-        }
-        qc.invalidateQueries({ queryKey: ["attempts", childId] });
-        setDone(true);
-      }
-    } finally {
-      setSaving(false);
+
+    const attemptPayload = {
+      child_id: childId,
+      lesson_id: lesson.id,
+      session_id: sessionId,
+      step_index: i,
+      step_key: step.key!,
+      prompt_level: startPrompt,
+      correct: true,
+      opportunities: 1,
+    };
+
+    if (i + 1 < steps.length) {
+      const nextIdx = i + 1;
+      setI(nextIdx);
+      speakStepImmediate(steps[nextIdx], `${sessionId}-${nextIdx}`);
+      void supabase.from("attempts").insert(attemptPayload).then(() => {});
+      return;
     }
+
+    const canSpeakFinish = !quiet && profile?.praise !== false && getClipVolume() > 0;
+    if (canSpeakFinish) {
+      speakNow("MashaAllah! Great job!", "en");
+      setSkipFinishSpeak(true);
+    } else {
+      setSkipFinishSpeak(false);
+    }
+    setDone(true);
+
+    void (async () => {
+      await supabase.from("attempts").insert(attemptPayload);
+      if (profile?.token_board !== false) {
+        await award();
+      }
+      qc.invalidateQueries({ queryKey: ["attempts", childId] });
+    })();
   }
 
   if (done) {
@@ -156,10 +200,19 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
       <WuduFinishScreen
         lessonTitle={lesson.title}
         quiet={quiet || profile?.praise === false}
+        skipInitialSpeak={skipFinishSpeak}
+        steps={pathSteps}
+        character={character}
+        reducedMotion={reduced}
+        dim={exp.dim}
         onAgain={() => {
-          setSessionId(crypto.randomUUID());
+          const nextSession = crypto.randomUUID();
+          spokenKeyRef.current = null;
+          setSkipFinishSpeak(false);
+          setSessionId(nextSession);
           setI(0);
           setDone(false);
+          speakStepImmediate(steps[0], `${nextSession}-0`);
         }}
       />
     );
@@ -171,41 +224,22 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
 
   return (
     <div className="space-y-4 pt-1">
-      {/* Subtle lesson title + gentle non-numeric dot progress bar */}
+      {/* Subtle lesson title + storybook Stepping-Stone Path progress */}
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-lg font-bold text-[var(--wudu-muted)] md:text-xl">{lesson.title}</h1>
-        <div
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          aria-valuenow={i + 1}
-          aria-label={`Step ${i + 1} of ${steps.length}`}
-          className="flex flex-wrap items-center justify-center gap-2"
-        >
-          {steps.map((_, idx) => {
-            const isCurrent = idx === i;
-            const isPast = idx < i;
-            return (
-              <span
-                key={idx}
-                aria-hidden
-                className={`h-2.5 rounded-full transition-all duration-200 ${
-                  isCurrent
-                    ? "w-7 bg-[var(--wudu-water)]"
-                    : isPast
-                      ? "w-2.5 bg-[var(--wudu-sage)]"
-                      : "w-2.5 bg-[var(--wudu-border)]"
-                }`}
-              />
-            );
-          })}
-        </div>
+        <SteppingStonePath
+          steps={pathSteps}
+          current={i}
+          character={character}
+          reducedMotion={reduced}
+          dim={exp.dim}
+        />
       </div>
 
       {/* Main one-idea-per-screen stage (Portrait stacked / iPad landscape split) */}
       <article
         key={`${sessionId}-${i}`}
-        className="wudu-step-enter md:grid md:min-h-[60dvh] md:grid-cols-[1.2fr_1fr] md:items-center md:gap-8"
+        className="wudu-step-enter md:grid md:min-h-[46dvh] md:grid-cols-[1.2fr_1fr] md:items-center md:gap-8"
       >
         {/* Framed Picture Card (~55-60% height on phone) */}
         <div
@@ -221,7 +255,7 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
           aria-label={`Hear step: ${step.text}`}
           className="wudu-card wudu-focus block w-full cursor-pointer overflow-hidden p-3 text-left transition-colors hover:border-[var(--wudu-water)]/50 sm:p-4"
         >
-          <div className="wudu-art-frame flex h-[41dvh] max-h-[400px] min-h-[220px] w-full items-center justify-center overflow-hidden p-2 md:h-[54dvh] md:max-h-[480px]">
+          <div className="wudu-art-frame flex h-[33dvh] max-h-[320px] min-h-[190px] w-full items-center justify-center overflow-hidden p-2 md:h-[44dvh] md:max-h-[400px]">
             {step.video_url ? (
               <video
                 src={step.video_url}
