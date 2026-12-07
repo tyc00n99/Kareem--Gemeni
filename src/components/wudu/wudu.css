@@ -36,7 +36,7 @@
 }
 
 .wudu-art-frame {
-  background: radial-gradient(circle at 50% 45%, #ffffff 42%, #eef7ff 100%);
+  background: radial-gradient(circle at 50% 40%, #ffffff 35%, #eaf5ff 100%);
   border: 1px solid var(--wudu-border);
   border-radius: 20px;
 }
@@ -93,75 +93,64 @@
   animation: wudu-hear-glow 2.2s ease-in-out infinite;
 }
 
-/* ===== Calm Task Video-Style Motion Animations ===== */
+/* ===== Articulated 2D Storybook Character & Live Water Animations ===== */
 
-@keyframes wudu-gentle-breathe {
-  0%, 100% {
-    transform: scale(1) translateY(0px);
+@keyframes wudu-stream-flow {
+  from {
+    stroke-dashoffset: 32;
   }
-  50% {
-    transform: scale(1.018) translateY(-2px);
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
-@keyframes wudu-wash-sway {
+@keyframes wudu-stream-wobble {
   0%, 100% {
-    transform: translate(0px, 0px) rotate(0deg) scale(1.01);
-  }
-  25% {
-    transform: translate(3px, 2px) rotate(0.9deg) scale(1.022);
+    transform: scaleX(0.92);
   }
   50% {
-    transform: translate(0px, -1px) rotate(0deg) scale(1.015);
-  }
-  75% {
-    transform: translate(-3px, 2px) rotate(-0.9deg) scale(1.022);
+    transform: scaleX(1.08);
   }
 }
 
-@keyframes wudu-scoop-rise {
+@keyframes wudu-splash-pop {
   0%, 100% {
-    transform: translateY(3px) rotate(0deg) scale(1.01);
+    transform: translateY(0px) scale(0.85);
+    opacity: 0.45;
   }
   45% {
-    transform: translateY(-4px) rotate(-1.2deg) scale(1.025);
-  }
-  65% {
-    transform: translateY(-4px) rotate(-1.2deg) scale(1.025);
+    transform: translateY(-6px) scale(1.12);
+    opacity: 1;
   }
 }
 
-@keyframes wudu-arm-sweep {
-  0%, 100% {
-    transform: translateX(0px) translateY(0px) scale(1.01);
+@keyframes wudu-bubble-rise {
+  0% {
+    transform: translateY(6px) scale(0.6);
+    opacity: 0;
   }
-  50% {
-    transform: translateX(-4px) translateY(-2px) scale(1.024);
+  30% {
+    opacity: 0.9;
   }
-}
-
-@keyframes wudu-head-arc {
-  0%, 100% {
-    transform: translateY(0px) rotate(-0.8deg) scale(1.01);
-  }
-  50% {
-    transform: translateY(-3px) rotate(1.1deg) scale(1.024);
+  100% {
+    transform: translateY(-22px) scale(1.15);
+    opacity: 0;
   }
 }
 
 @keyframes wudu-drop-fall {
   0% {
-    transform: translateY(-8px) scale(0.75);
+    transform: translateY(-4px) scale(0.75);
     opacity: 0;
   }
   20% {
-    opacity: 0.92;
+    opacity: 0.95;
   }
-  80% {
-    opacity: 0.85;
+  85% {
+    opacity: 0.9;
   }
   100% {
-    transform: translateY(36px) scale(1.05);
+    transform: translateY(44px) scale(1.05);
     opacity: 0;
   }
 }
@@ -169,110 +158,398 @@
 @keyframes wudu-ripple {
   0% {
     transform: scale(0.5);
-    opacity: 0.75;
+    opacity: 0.78;
   }
   100% {
-    transform: scale(1.65);
+    transform: scale(1.7);
     opacity: 0;
+  }
+}
+
+@keyframes wudu-eye-blink {
+  0%, 88%, 100% {
+    transform: scaleY(1);
+  }
+  92%, 95% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes wudu-body-breathe {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes wudu-niyyah-hands {
+  0%, 100% {
+    transform: translateY(4px) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-3deg);
+  }
+}
+
+@keyframes wudu-hand-rub-front {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(8px, -4px) rotate(-4deg);
+  }
+  50% {
+    transform: translate(0px, 3px) rotate(2deg);
+  }
+  75% {
+    transform: translate(-8px, -3px) rotate(5deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+}
+
+@keyframes wudu-hand-rub-back {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(-7px, 3px) rotate(4deg);
+  }
+  50% {
+    transform: translate(2px, -3px) rotate(-2deg);
+  }
+  75% {
+    transform: translate(7px, 2px) rotate(-4deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+}
+
+@keyframes wudu-scoop-to-mouth {
+  0%, 100% {
+    transform: translate(16px, 28px) rotate(14deg);
+  }
+  22% {
+    transform: translate(22px, 36px) rotate(22deg);
+  }
+  52%, 72% {
+    transform: translate(-22px, -28px) rotate(-22deg);
+  }
+}
+
+@keyframes wudu-scoop-to-nose {
+  0%, 100% {
+    transform: translate(16px, 28px) rotate(14deg);
+  }
+  22% {
+    transform: translate(22px, 36px) rotate(22deg);
+  }
+  52%, 72% {
+    transform: translate(-20px, -36px) rotate(-24deg);
+  }
+}
+
+@keyframes wudu-face-wash-left {
+  0%, 100% {
+    transform: translate(0px, 4px) rotate(0deg);
+  }
+  25% {
+    transform: translate(-5px, -10px) rotate(-8deg);
+  }
+  50% {
+    transform: translate(4px, -16px) rotate(4deg);
+  }
+  75% {
+    transform: translate(6px, -2px) rotate(6deg);
+  }
+}
+
+@keyframes wudu-face-wash-right {
+  0%, 100% {
+    transform: translate(0px, 4px) rotate(0deg);
+  }
+  25% {
+    transform: translate(5px, -10px) rotate(8deg);
+  }
+  50% {
+    transform: translate(-4px, -16px) rotate(-4deg);
+  }
+  75% {
+    transform: translate(-6px, -2px) rotate(-6deg);
+  }
+}
+
+@keyframes wudu-arm-glide {
+  0%, 100% {
+    transform: translate(20px, 4px) rotate(4deg);
+  }
+  50% {
+    transform: translate(-34px, -8px) rotate(-8deg);
+  }
+}
+
+@keyframes wudu-head-wipe {
+  0%, 100% {
+    transform: translate(16px, -6px) rotate(8deg);
+  }
+  50% {
+    transform: translate(-22px, -12px) rotate(-10deg);
+  }
+}
+
+@keyframes wudu-ear-circle-l {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  25% {
+    transform: translate(-4px, -5px);
+  }
+  50% {
+    transform: translate(2px, -8px);
+  }
+  75% {
+    transform: translate(4px, -3px);
+  }
+}
+
+@keyframes wudu-ear-circle-r {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  25% {
+    transform: translate(4px, -5px);
+  }
+  50% {
+    transform: translate(-2px, -8px);
+  }
+  75% {
+    transform: translate(-4px, -3px);
+  }
+}
+
+@keyframes wudu-foot-rub {
+  0%, 100% {
+    transform: translate(16px, 6px) rotate(6deg);
+  }
+  50% {
+    transform: translate(-26px, -8px) rotate(-7deg);
+  }
+}
+
+@keyframes wudu-towel-pat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+}
+
+@keyframes wudu-noor-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(16deg);
+  }
+  65% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes wudu-sparkle-float {
+  0%, 100% {
+    transform: translateY(0px) scale(0.82);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-7px) scale(1.16);
+    opacity: 1;
   }
 }
 
 @keyframes wudu-guide-dash {
   0% {
     stroke-dashoffset: 64;
-    opacity: 0.25;
+    opacity: 0.2;
   }
-  35% {
+  40% {
     opacity: 0.9;
-  }
-  80% {
-    opacity: 0.85;
   }
   100% {
     stroke-dashoffset: 0;
-    opacity: 0.2;
+    opacity: 0.25;
   }
 }
 
-@keyframes wudu-sparkle-float {
-  0%, 100% {
-    transform: translateY(0px) scale(0.85);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateY(-7px) scale(1.15);
-    opacity: 1;
-  }
+.wudu-stream-flow {
+  stroke-dasharray: 10 6;
+  animation: wudu-stream-flow 0.45s linear infinite;
 }
 
-@keyframes wudu-orbit-ring {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
+.wudu-stream-wobble {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: wudu-stream-wobble 0.9s ease-in-out infinite;
 }
 
-.wudu-motion-breathe {
-  animation: wudu-gentle-breathe 3.6s ease-in-out infinite;
+.wudu-splash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-splash-pop 0.85s ease-in-out infinite;
 }
 
-.wudu-motion-wash {
-  animation: wudu-wash-sway 2.6s ease-in-out infinite;
+.wudu-splash-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-splash-pop 0.85s ease-in-out 0.4s infinite;
 }
 
-.wudu-motion-scoop {
-  animation: wudu-scoop-rise 2.8s ease-in-out infinite;
+.wudu-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-bubble-rise 1.6s ease-out infinite;
 }
 
-.wudu-motion-arm {
-  animation: wudu-arm-sweep 2.6s ease-in-out infinite;
-}
-
-.wudu-motion-head {
-  animation: wudu-head-arc 3s ease-in-out infinite;
+.wudu-bubble-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-bubble-rise 1.6s ease-out 0.75s infinite;
 }
 
 .wudu-drop {
-  animation: wudu-drop-fall 1.7s ease-in infinite;
+  animation: wudu-drop-fall 1.4s ease-in infinite;
 }
 
 .wudu-drop-delay-1 {
-  animation: wudu-drop-fall 1.7s ease-in 0.55s infinite;
+  animation: wudu-drop-fall 1.4s ease-in 0.45s infinite;
 }
 
 .wudu-drop-delay-2 {
-  animation: wudu-drop-fall 1.7s ease-in 1.1s infinite;
+  animation: wudu-drop-fall 1.4s ease-in 0.9s infinite;
 }
 
 .wudu-ripple {
   transform-box: fill-box;
   transform-origin: center;
-  animation: wudu-ripple 1.9s ease-out infinite;
+  animation: wudu-ripple 1.6s ease-out infinite;
 }
 
-.wudu-guide-path {
-  stroke-dasharray: 64;
-  animation: wudu-guide-dash 2.4s ease-in-out infinite;
+.wudu-eye-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-eye-blink 4.4s ease-in-out infinite;
+}
+
+.wudu-body-breathe {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: wudu-body-breathe 3.2s ease-in-out infinite;
+}
+
+.wudu-niyyah-hands {
+  transform-box: fill-box;
+  transform-origin: 20% 70%;
+  animation: wudu-niyyah-hands 3s ease-in-out infinite;
+}
+
+.wudu-hand-rub-front {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-hand-rub-front 1.25s ease-in-out infinite;
+}
+
+.wudu-hand-rub-back {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-hand-rub-back 1.25s ease-in-out infinite;
+}
+
+.wudu-scoop-mouth {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  animation: wudu-scoop-to-mouth 2.4s ease-in-out infinite;
+}
+
+.wudu-scoop-nose {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  animation: wudu-scoop-to-nose 2.4s ease-in-out infinite;
+}
+
+.wudu-face-wash-l {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: wudu-face-wash-left 1.8s ease-in-out infinite;
+}
+
+.wudu-face-wash-r {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: wudu-face-wash-right 1.8s ease-in-out infinite;
+}
+
+.wudu-arm-glide {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-arm-glide 1.6s ease-in-out infinite;
+}
+
+.wudu-head-wipe {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: wudu-head-wipe 2.1s ease-in-out infinite;
+}
+
+.wudu-ear-l {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-ear-circle-l 1.6s ease-in-out infinite;
+}
+
+.wudu-ear-r {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-ear-circle-r 1.6s ease-in-out infinite;
+}
+
+.wudu-foot-rub {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-foot-rub 1.6s ease-in-out infinite;
+}
+
+.wudu-towel-pat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wudu-towel-pat 2.2s ease-in-out infinite;
+}
+
+.wudu-noor-wave {
+  transform-box: fill-box;
+  transform-origin: 20% 85%;
+  animation: wudu-noor-wave 1.8s ease-in-out infinite;
 }
 
 .wudu-sparkle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: wudu-sparkle-float 2.6s ease-in-out infinite;
+  animation: wudu-sparkle-float 2.4s ease-in-out infinite;
 }
 
 .wudu-sparkle-delay {
   transform-box: fill-box;
   transform-origin: center;
-  animation: wudu-sparkle-float 2.6s ease-in-out 1.1s infinite;
+  animation: wudu-sparkle-float 2.4s ease-in-out 1s infinite;
 }
 
-.wudu-orbit {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: wudu-orbit-ring 4.5s linear infinite;
+.wudu-guide-path {
+  stroke-dasharray: 64;
+  animation: wudu-guide-dash 2.2s ease-in-out infinite;
 }
 
 .wudu-paused,
@@ -280,23 +557,14 @@
   animation-play-state: paused !important;
 }
 
-/* Respect app-wide reduce-motion (.calm) and OS prefers-reduced-motion */
-.calm .wudu-theme *,
-.calm .wudu-theme *::before,
-.calm .wudu-theme *::after,
-.wudu-theme.calm *,
-.wudu-theme.calm *::before,
-.wudu-theme.calm *::after {
-  animation: none !important;
-  transition: none !important;
-}
-
+/* Respect OS prefers-reduced-motion while keeping explicit Play/Pause functional */
 @media (prefers-reduced-motion: reduce) {
   .wudu-theme *,
   .wudu-theme *::before,
   .wudu-theme *::after {
-    animation: none !important;
-    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

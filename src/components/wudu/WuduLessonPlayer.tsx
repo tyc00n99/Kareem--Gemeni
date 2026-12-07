@@ -237,7 +237,7 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
                 alt={art.alt}
                 fallbackEmoji={step.emoji}
                 action={art.action}
-                reduced={reduced}
+                customImageUrl={step.image_url}
               />
             )}
           </div>
