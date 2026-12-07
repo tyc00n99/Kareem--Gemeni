@@ -1,0 +1,1 @@
+ALTER TABLE public.learning_profiles ADD COLUMN IF NOT EXISTS arabic_config jsonb NOT NULL DEFAULT '{}'::jsonb;

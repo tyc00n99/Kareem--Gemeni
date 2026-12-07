@@ -1,0 +1,20 @@
+# Roadmap
+- [x] Automatically narrate when enabled, prepare upcoming audio, and verify saved voice-off and navigation cancellation; prepared second prayer step played in 0.27 seconds, first-time AI generation still takes several seconds
+- [x] Implement tap-only original recorded playback, Arabic sequencing and cancellation; no substitute voices
+- [x] Complete private Amina voice storage, import all 78 clips, and verify signed-in child/grown-up playback
+- [x] Make original Amina recordings ready by default without a grown-up activation click; verify the prayer lesson
+- [x] Add warm, soothing AI narration for all spoken text, replacing the original-only restriction; verified signed-in Quran lesson playback and navigation cancellation
+- [x] Inspect Amina-3.mp3 — 22-second greeting and wudu voice sample, not a full narration library
+- [x] Respect original-recordings-only choice: remove device voice fallback and do not clone Amina's voice
+- [x] Core app: accounts, kid lessons, games, parent/teacher dashboards
+- [x] Owner admin code + owner dashboard
+- [x] AI chat helper for parents/teachers (saved chats)
+- [x] Runner, color, drawing/tracing, memory and counting games
+- [x] Seerah story section
+- [x] Talk board with voice
+- [x] ABA tips page, 24 assignable tasks, 25+ programs per section, path layout, game levels
+- [x] Live progress for teacher/admin, 50+ programs per section, Prophet Runner with bombs
+- [x] ABA framework: learning profiles, per-step prompting/fading, task-step editor, AAC bar, tracking dashboard
+- [ ] Finish shared settings, teacher profile editing, and template task assignments; verify child/grown-up flows
+- [ ] Give Prophet Runner's character two eyes and verify gameplay
+- [ ] $25/month plan with free preview (first lesson of each section) — waiting on user: they declined creating the plan

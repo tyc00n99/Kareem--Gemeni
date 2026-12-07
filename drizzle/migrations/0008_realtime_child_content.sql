@@ -1,0 +1,1 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.step_customizations, public.extra_levels, public.custom_levels;
