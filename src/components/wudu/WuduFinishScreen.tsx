@@ -1,0 +1,132 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Home, RotateCcw, Square, Volume2 } from "lucide-react";
+import { getServerVoiceState, getVoiceState, speak, speakNow, stopSpeaking, subscribeVoice } from "@/lib/speech";
+import { getClipVolume } from "@/lib/voice";
+import { WuduAnimatedArt } from "@/components/wudu/WuduAnimatedArt";
+import { toast } from "sonner";
+import "@/components/wudu/wudu.css";
+
+/**
+ * Calm, low-stimulation Wudu finish screen:
+ * zero stars, zero confetti, zero timers, zero scores.
+ */
+export function WuduFinishScreen({
+  lessonTitle,
+  quiet,
+  onAgain,
+}: {
+  lessonTitle: string;
+  quiet?: boolean;
+  onAgain: () => void;
+}) {
+  const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
+  const spokenCompletion = "MashaAllah! Great job!";
+
+  useEffect(() => {
+    if (!quiet) speak(spokenCompletion);
+    return () => stopSpeaking();
+  }, [quiet]);
+
+  function handleHear() {
+    if (voiceState !== "idle") {
+      stopSpeaking();
+      return;
+    }
+    if (getClipVolume() === 0) {
+      toast.info("Voice is muted. Tap Calm in the top right to turn voice on.");
+      return;
+    }
+    speakNow(spokenCompletion, "en");
+  }
+
+  return (
+    <div className="space-y-4 pt-1">
+      <section className="wudu-step-enter wudu-card flex flex-col items-center gap-4 p-4 text-center md:grid md:grid-cols-[1.15fr_1fr] md:items-center md:gap-8 md:p-6 md:text-left">
+        <div className="wudu-art-frame flex h-[36dvh] max-h-[340px] min-h-[210px] w-full items-center justify-center overflow-hidden p-2 md:h-[48dvh] md:max-h-[420px] md:p-3">
+          <WuduAnimatedArt
+            src="/images/wudu/12-wudu-finish.webp"
+            alt="Kareem and Noor standing peacefully side by side after completing wudu"
+            fallbackEmoji="💧"
+            action="finish"
+          />
+        </div>
+
+        <div className="flex flex-col items-center gap-3 md:items-start md:gap-4">
+          <p className="text-base font-bold text-[var(--wudu-sage)]">{lessonTitle}</p>
+          <h1 className="text-2xl font-extrabold leading-[1.25] text-[var(--wudu-ink)] sm:text-3xl md:text-4xl">
+            MashaAllah! Great job!
+          </h1>
+          <div className="mt-1 flex flex-wrap justify-center gap-3 md:mt-2 md:justify-start">
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                onAgain();
+              }}
+              aria-label="Practice this wudu lesson again"
+              className="wudu-focus inline-flex min-h-[60px] items-center justify-center gap-2 rounded-2xl border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-6 text-lg font-bold text-[var(--wudu-ink)] transition-colors hover:bg-[var(--wudu-sand-soft)]"
+            >
+              <RotateCcw className="size-5 shrink-0" aria-hidden />
+              <span>Again</span>
+            </button>
+            <Link
+              to="/kid"
+              onClick={() => stopSpeaking()}
+              aria-label="Go to Kid Home"
+              className="wudu-focus inline-flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[var(--wudu-sage)] px-6 text-lg font-bold text-white transition-colors hover:opacity-95"
+            >
+              <Home className="size-5 shrink-0" aria-hidden />
+              <span>Home</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Fixed Bottom Navigation Bar — keeps Back / Hear / Next slot alignment consistent */}
+      <nav
+        aria-label="Finish screen navigation"
+        className="wudu-bottom-bar wudu-safe-bottom fixed inset-x-0 bottom-0 z-30 px-4 pt-3"
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <Link
+            to="/kid/section/$sectionId"
+            params={{ sectionId: "wudu" }}
+            onClick={() => stopSpeaking()}
+            aria-label="Back to Wudu lessons"
+            className="wudu-focus inline-flex min-h-[60px] min-w-[88px] items-center justify-center gap-2 rounded-2xl border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-4 text-lg font-bold text-[var(--wudu-ink)] transition-colors hover:bg-[var(--wudu-sand-soft)]"
+          >
+            <ArrowLeft className="size-5 shrink-0" aria-hidden />
+            <span>Back</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleHear}
+            aria-label={voiceState === "idle" ? "Hear completion message" : "Stop voice"}
+            className={`wudu-focus inline-flex min-h-[60px] max-w-[240px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--wudu-water)]/30 bg-[var(--wudu-water-soft)] px-5 text-lg font-extrabold text-[var(--wudu-water)] transition-colors ${
+              voiceState === "playing" ? "wudu-hear-glow" : ""
+            }`}
+          >
+            {voiceState === "playing" ? (
+              <Square className="size-5 shrink-0 fill-current" aria-hidden />
+            ) : (
+              <Volume2 className="size-6 shrink-0" aria-hidden />
+            )}
+            <span>{voiceState === "idle" ? "Hear" : "Stop"}</span>
+          </button>
+
+          <Link
+            to="/kid/section/$sectionId"
+            params={{ sectionId: "wudu" }}
+            onClick={() => stopSpeaking()}
+            aria-label="Done, return to Wudu lessons"
+            className="wudu-focus inline-flex min-h-[60px] min-w-[88px] items-center justify-center gap-2 rounded-2xl bg-[var(--wudu-water)] px-5 text-lg font-extrabold text-white transition-colors hover:bg-[var(--wudu-water-hover)]"
+          >
+            <span>Done</span>
+          </Link>
+        </div>
+      </nav>
+    </div>
+  );
+}

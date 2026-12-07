@@ -1,5 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { KidShell } from "@/components/KidShell";
+import { WuduShell } from "@/components/wudu/WuduShell";
+import { WuduSectionView } from "@/components/wudu/WuduSectionView";
 import { Progress } from "@/components/ui/progress";
 import { findSection, lessonsFor } from "@/lib/content";
 import { useMe } from "@/hooks/use-me";
@@ -38,6 +40,14 @@ function SectionPage() {
   const doneCount = status.filter((s) => s.mastered).length;
   const current = status.findIndex((s) => !s.mastered);
   const units = Array.from({ length: Math.ceil(lessons.length / 5) }, (_, u) => lessons.slice(u * 5, u * 5 + 5));
+
+  if (section.id === "wudu") {
+    return (
+      <WuduShell backTo="/kid">
+        <WuduSectionView section={section} lessons={lessons} status={status} />
+      </WuduShell>
+    );
+  }
 
   return (
     <KidShell back>

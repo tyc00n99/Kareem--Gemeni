@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { KidShell } from "@/components/KidShell";
 import { LessonPlayer } from "@/components/LessonPlayer";
 import { StoryAdventure } from "@/components/story/StoryAdventure";
+import { WuduShell } from "@/components/wudu/WuduShell";
+import { WuduLessonPlayer } from "@/components/wudu/WuduLessonPlayer";
 import { isStoryLesson } from "@/lib/story-adventures";
 import { findLesson } from "@/lib/content";
 import { useMe } from "@/hooks/use-me";
@@ -20,6 +22,13 @@ function LessonPage() {
   const { data: levels, isLoading: l2 } = useCustomLevels(me?.id);
   const own = levels?.find((r) => `cl-${r.id}` === lessonId);
   const lesson = findLesson(lessonId) ?? findBonusLesson(lessonId) ?? (own ? customLevelToLesson(own) : undefined) ?? custom?.find((l) => l.id === lessonId);
+  if (lesson?.section === "wudu" && me) {
+    return (
+      <WuduShell backTo="/kid/section/wudu" backLabel="Wudu" withBottomBar>
+        <WuduLessonPlayer key={lesson.id} lesson={lesson} childId={me.id} />
+      </WuduShell>
+    );
+  }
   return (
     <KidShell back>
       {lesson && me ? (

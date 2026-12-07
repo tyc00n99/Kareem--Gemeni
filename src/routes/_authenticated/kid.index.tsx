@@ -9,6 +9,9 @@ import { TASKS } from "@/lib/task-library";
 import { LESSONS, SECTIONS, GAMES_IMAGE, findLesson } from "@/lib/content";
 import { isMastered, summarizeSessions } from "@/lib/mastery";
 import { Mascot } from "@/components/Mascot";
+import { WuduIllustration } from "@/components/wudu/WuduIllustration";
+import { WuduKidLessonRow } from "@/components/wudu/WuduTopicCard";
+import { resolveWuduLessonThumb } from "@/components/wudu/wudu-art";
 import worldMap from "@/assets/world-map.jpg";
 
 /** Where each learning world sits on the map (percent of map width/height). */
@@ -66,10 +69,27 @@ function KidHome() {
             <Link
               to="/kid/lesson/$lessonId"
               params={{ lessonId: first.id }}
-              className="flex flex-col items-center rounded-[2rem] border-b-8 border-primary/20 bg-card p-5 text-center shadow-soft transition active:translate-y-1"
+              className={
+                first.section === "wudu"
+                  ? "wudu-theme wudu-card wudu-focus flex flex-col items-center p-5 text-center transition"
+                  : "flex flex-col items-center rounded-[2rem] border-b-8 border-primary/20 bg-card p-5 text-center shadow-soft transition active:translate-y-1"
+              }
             >
               <span className="text-sm font-bold uppercase text-muted-foreground">First</span>
-              <span className="text-6xl">{first.emoji}</span>
+              {first.section === "wudu" ? (
+                <div className="wudu-art-frame mt-2 size-24 overflow-hidden p-1">
+                  <WuduIllustration
+                    src={resolveWuduLessonThumb(first).src}
+                    alt={resolveWuduLessonThumb(first).alt}
+                    fallbackEmoji={first.emoji}
+                    eager
+                    className="size-full rounded-xl object-cover"
+                    emojiClassName="flex size-full items-center justify-center text-5xl"
+                  />
+                </div>
+              ) : (
+                <span className="text-6xl">{first.emoji}</span>
+              )}
               <span className="mt-2 text-lg font-bold">{first.title}</span>
             </Link>
             <div className="flex flex-col items-center rounded-3xl bg-accent p-5 text-center shadow-soft">
@@ -88,11 +108,15 @@ function KidHome() {
           <ol className="mt-3 space-y-2">
             {nextLessons.slice(1).map((l, idx) => (
               <li key={l.id}>
-                <Link to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-soft">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-secondary font-bold">{idx + 2}</span>
-                  <span className="text-3xl">{l.emoji}</span>
-                  <span className="text-lg font-semibold">{l.title}</span>
-                </Link>
+                {l.section === "wudu" ? (
+                  <WuduKidLessonRow lesson={l} stepNumber={idx + 2} />
+                ) : (
+                  <Link to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-soft">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-secondary font-bold">{idx + 2}</span>
+                    <span className="text-3xl">{l.emoji}</span>
+                    <span className="text-lg font-semibold">{l.title}</span>
+                  </Link>
+                )}
               </li>
             ))}
           </ol>
@@ -136,12 +160,16 @@ function KidHome() {
         <section className="mt-8">
           <h2 className="text-xl font-bold">My tasks ✅</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {moreTasks.map((l) => (
-              <Link key={l.id} to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl border-b-4 border-primary/30 bg-card p-4 shadow-soft">
-                <span className="text-3xl">{l.emoji}</span>
-                <span className="text-lg font-semibold">{l.title}</span>
-              </Link>
-            ))}
+            {moreTasks.map((l) =>
+              l.section === "wudu" ? (
+                <WuduKidLessonRow key={l.id} lesson={l} />
+              ) : (
+                <Link key={l.id} to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl border-b-4 border-primary/30 bg-card p-4 shadow-soft">
+                  <span className="text-3xl">{l.emoji}</span>
+                  <span className="text-lg font-semibold">{l.title}</span>
+                </Link>
+              ),
+            )}
           </div>
         </section>
       )}
@@ -150,12 +178,16 @@ function KidHome() {
         <section className="mt-8">
           <h2 className="text-xl font-bold">From my teacher</h2>
           <div className="mt-3 grid gap-2">
-            {moreCustom.map((l) => (
-              <Link key={l.id} to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-soft">
-                <span className="text-3xl">{l.emoji}</span>
-                <span className="text-lg font-semibold">{l.title}</span>
-              </Link>
-            ))}
+            {moreCustom.map((l) =>
+              l.section === "wudu" ? (
+                <WuduKidLessonRow key={l.id} lesson={l} />
+              ) : (
+                <Link key={l.id} to="/kid/lesson/$lessonId" params={{ lessonId: l.id }} className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-soft">
+                  <span className="text-3xl">{l.emoji}</span>
+                  <span className="text-lg font-semibold">{l.title}</span>
+                </Link>
+              ),
+            )}
           </div>
         </section>
       )}
