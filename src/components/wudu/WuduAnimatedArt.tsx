@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { WuduAnimatedScene } from "@/components/wudu/WuduAnimatedScene";
 import { WuduIllustration } from "@/components/wudu/WuduIllustration";
 import type { WuduActionKind } from "@/components/wudu/wudu-art";
 
@@ -21,6 +20,19 @@ function repeatTarget(kind: WuduActionKind): 0 | 1 | 3 {
     default:
       return 0;
   }
+}
+
+function hasFlowingWater(kind: WuduActionKind): boolean {
+  return (
+    kind === "hands" ||
+    kind === "mouth" ||
+    kind === "nose" ||
+    kind === "face" ||
+    kind === "right-arm" ||
+    kind === "left-arm" ||
+    kind === "right-foot" ||
+    kind === "left-foot"
+  );
 }
 
 function actionCueLabel(kind: WuduActionKind): string {
@@ -53,10 +65,8 @@ function actionCueLabel(kind: WuduActionKind): string {
 }
 
 /**
- * Calm, looping animated 2D task-demonstration card for Wudu:
- * water visibly pours & splashes while Kareem and Noor's hands, arms, and feet
- * perform each wudu step, paired with a rhythmic 1-2-3 counter and Pause/Play control.
- * If a parent uploaded a custom photo for generalization, displays that photo instead.
+ * Displays the soft watercolor storybook illustration (or looping image-to-video MP4 when supplied)
+ * with subtle water shimmer on flowing-water steps, a calm 1-2-3 pacing pill, and Pause/Play control.
  */
 export function WuduAnimatedArt({
   src,
@@ -64,22 +74,40 @@ export function WuduAnimatedArt({
   fallbackEmoji,
   action,
   customImageUrl,
+  videoSrc,
 }: {
   src: string;
   alt: string;
   fallbackEmoji: string;
   action: WuduActionKind;
   customImageUrl?: string;
+  videoSrc?: string;
 }) {
   const repeats = repeatTarget(action);
   const [paused, setPaused] = useState(false);
   const [beat, setBeat] = useState(1);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const isPlaying = !paused;
+  const activeSrc = customImageUrl || src;
+  const showVideo = Boolean(videoSrc && !customImageUrl && !videoFailed);
+  const showWaterOverlay = isPlaying && !customImageUrl && !showVideo && hasFlowingWater(action);
 
   useEffect(() => {
     setBeat(1);
-  }, [src, action]);
+    setVideoFailed(false);
+  }, [src, action, videoSrc]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (paused) {
+      el.pause();
+    } else {
+      void el.play().catch(() => {});
+    }
+  }, [paused, videoSrc]);
 
   useEffect(() => {
     if (!isPlaying || repeats <= 1) return;
@@ -95,20 +123,55 @@ export function WuduAnimatedArt({
         !isPlaying ? "wudu-paused" : ""
       }`}
     >
-      {customImageUrl ? (
-        <WuduIllustration
-          src={customImageUrl}
-          alt={alt}
-          fallbackEmoji={fallbackEmoji}
-          eager
-          className="max-h-full max-w-full rounded-2xl object-contain"
-          emojiClassName="text-[7rem] leading-none"
-        />
-      ) : (
-        <div className="flex size-full items-center justify-center" aria-label={alt}>
-          <WuduAnimatedScene action={action} />
-        </div>
-      )}
+      <div className="relative flex aspect-square h-full max-h-full max-w-full items-center justify-center">
+        {showVideo ? (
+          <video
+            ref={videoRef}
+            src={videoSrc}
+            autoPlay={!paused}
+            loop
+            muted
+            playsInline
+            onError={() => setVideoFailed(true)}
+            aria-label={alt}
+            className="size-full rounded-2xl object-contain mix-blend-multiply"
+          />
+        ) : (
+          <WuduIllustration
+            src={activeSrc}
+            alt={alt}
+            fallbackEmoji={fallbackEmoji}
+            eager
+            className="size-full rounded-2xl object-contain mix-blend-multiply"
+            emojiClassName="text-[7rem] leading-none"
+          />
+        )}
+
+        {/* Subtle flowing-water shimmer & droplets aligned to faucet/sink zone */}
+        {showWaterOverlay && (
+          <svg
+            viewBox="0 0 200 200"
+            className="pointer-events-none absolute inset-0 size-full"
+            aria-hidden
+          >
+            {action === "right-foot" ? (
+              <g>
+                <line x1="60" y1="108" x2="60" y2="152" stroke="#b9e6ff" strokeWidth="2.4" strokeLinecap="round" className="wudu-stream-flow" opacity="0.7" />
+                <circle cx="57" cy="126" r="2.2" fill="#7ecdf8" className="wudu-drop" />
+                <circle cx="64" cy="134" r="2" fill="#a8e1ff" className="wudu-drop-delay-1" />
+                <ellipse cx="62" cy="166" rx="13" ry="3.5" fill="none" stroke="#6cc2f5" strokeWidth="1.8" className="wudu-ripple" />
+              </g>
+            ) : (
+              <g>
+                <line x1="138" y1="108" x2="138" y2="154" stroke="#b9e6ff" strokeWidth="2.4" strokeLinecap="round" className="wudu-stream-flow" opacity="0.7" />
+                <circle cx="135" cy="122" r="2.2" fill="#7ecdf8" className="wudu-drop" />
+                <circle cx="142" cy="130" r="2" fill="#a8e1ff" className="wudu-drop-delay-1" />
+                <ellipse cx="138" cy="168" rx="13" ry="3.5" fill="none" stroke="#6cc2f5" strokeWidth="1.8" className="wudu-ripple" />
+              </g>
+            )}
+          </svg>
+        )}
+      </div>
 
       {/* Bottom-left calm task guide + 1-2-3 rhythm counter */}
       <div className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-2 rounded-full border border-[var(--wudu-border)] bg-white/95 px-3 py-1 text-xs font-bold text-[var(--wudu-water)] shadow-xs">
@@ -136,8 +199,8 @@ export function WuduAnimatedArt({
         )}
       </div>
 
-      {/* Top-right subtle Pause/Play animation button */}
-      {!customImageUrl && (
+      {/* Top-right subtle Pause/Play control */}
+      {!customImageUrl && (hasFlowingWater(action) || showVideo || repeats > 1) && (
         <button
           type="button"
           onClick={(e) => {
