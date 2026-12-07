@@ -49,6 +49,7 @@ export function WuduFinishScreen({
             alt="Kareem and Noor standing peacefully side by side after completing wudu"
             fallbackEmoji="💧"
             action="finish"
+            videoSrc="/videos/wudu/12-wudu-finish.mp4"
           />
         </div>
 

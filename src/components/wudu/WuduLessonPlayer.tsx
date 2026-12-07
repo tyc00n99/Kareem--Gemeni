@@ -238,6 +238,7 @@ export function WuduLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
                 fallbackEmoji={step.emoji}
                 action={art.action}
                 customImageUrl={step.image_url}
+                videoSrc={art.videoSrc}
               />
             )}
           </div>

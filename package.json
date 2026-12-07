@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "voice": "node scripts/make-amina-voice.mjs",
-    "voice:check": "node scripts/check-amina-voice.mjs"
+    "voice:check": "node scripts/check-amina-voice.mjs",
+    "wudu:videos": "node scripts/make-wudu-videos.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

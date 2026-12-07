@@ -19,12 +19,28 @@ export type WuduArt = {
   src: string;
   alt: string;
   action: WuduActionKind;
+  videoSrc?: string;
+};
+
+const WUDU_ACTION_VIDEOS: Record<WuduActionKind, string> = {
+  niyyah: "/videos/wudu/01-niyyah-bismillah.mp4",
+  hands: "/videos/wudu/02-wash-hands.mp4",
+  mouth: "/videos/wudu/03-rinse-mouth.mp4",
+  nose: "/videos/wudu/04-rinse-nose.mp4",
+  face: "/videos/wudu/05-wash-face.mp4",
+  "right-arm": "/videos/wudu/06-wash-right-arm.mp4",
+  "left-arm": "/videos/wudu/07-wash-left-arm.mp4",
+  head: "/videos/wudu/08-wipe-head.mp4",
+  ears: "/videos/wudu/09-wipe-ears.mp4",
+  "right-foot": "/videos/wudu/10-wash-right-foot.mp4",
+  "left-foot": "/videos/wudu/11-wash-left-foot.mp4",
+  finish: "/videos/wudu/12-wudu-finish.mp4",
 };
 
 const WUDU_STEPS_ART: WuduArt[] = [
   {
-    src: "/images/wudu/12-wudu-finish.webp",
-    alt: "Kareem and Noor standing calmly, ready to say Bismillah and begin wudu",
+    src: "/images/wudu/01-niyyah-bismillah.jpg",
+    alt: "Kareem standing calmly beside the sink, ready to say Bismillah and begin wudu",
     action: "niyyah",
   },
   {
@@ -155,8 +171,8 @@ function matchWuduArtByText(rawText: string, emoji: string): WuduArt {
     };
   }
   return {
-    src: "/images/wudu/12-wudu-finish.webp",
-    alt: "Kareem and Noor standing calmly, ready to say Bismillah and begin wudu",
+    src: "/images/wudu/01-niyyah-bismillah.jpg",
+    alt: "Kareem standing calmly beside the sink, ready to say Bismillah and begin wudu",
     action: "niyyah",
   };
 }
@@ -169,10 +185,14 @@ export function resolveWuduArt(lessonId: string, step: Step, stepIndex: number):
       action: matchWuduArtByText(step.text, step.emoji).action,
     };
   }
-  if (lessonId === "wudu-steps" && stepIndex >= 0 && stepIndex < WUDU_STEPS_ART.length) {
-    return WUDU_STEPS_ART[stepIndex]!;
-  }
-  return matchWuduArtByText(step.text, step.emoji);
+  const art =
+    lessonId === "wudu-steps" && stepIndex >= 0 && stepIndex < WUDU_STEPS_ART.length
+      ? WUDU_STEPS_ART[stepIndex]!
+      : matchWuduArtByText(step.text, step.emoji);
+  return {
+    ...art,
+    videoSrc: WUDU_ACTION_VIDEOS[art.action],
+  };
 }
 
 export function resolveWuduLessonThumb(lesson: Lesson): WuduArt {

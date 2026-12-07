@@ -1,4 +1,5 @@
 const AMINA_CACHE = "kareem-amina-audio-v1";
+const WUDU_VIDEO_CACHE = "kareem-wudu-videos-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -14,16 +15,25 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET" || event.request.headers.has("range")) {
+    return;
+  }
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || !url.pathname.startsWith("/audio/amina/")) {
+  let cacheName = null;
+  if (url.pathname.startsWith("/audio/amina/")) {
+    cacheName = AMINA_CACHE;
+  } else if (url.pathname.startsWith("/videos/wudu/")) {
+    cacheName = WUDU_VIDEO_CACHE;
+  }
+  if (!cacheName) {
     return;
   }
   event.respondWith(
-    caches.open(AMINA_CACHE).then(async (cache) => {
+    caches.open(cacheName).then(async (cache) => {
       const cached = await cache.match(event.request);
       if (cached) return cached;
       const response = await fetch(event.request);
-      if (response && response.ok) {
+      if (response && response.status === 200) {
         cache.put(event.request, response.clone());
       }
       return response;
