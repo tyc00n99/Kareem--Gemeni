@@ -110,43 +110,11 @@ export function afterVoice(delay: number, next: () => void) {
   }, delay);
 }
 
-function speakWithDeviceFallback(
-  text: string,
-  lang: "en" | "ar",
-  id: number,
-  onEnd?: () => void,
-  onReady?: () => void
-) {
+function reportMissingClip(text: string, onEnd?: () => void) {
   if (import.meta.env?.DEV) {
-    console.warn(`[amina-voice] Missing clip (${hashVoiceText(text)}), falling back to device voice:`, text);
+    console.warn(`[amina-voice] Missing Amina clip (${hashVoiceText(text)}), skipping playback:`, text);
   }
-  if (
-    typeof window === "undefined" ||
-    !("speechSynthesis" in window) ||
-    typeof SpeechSynthesisUtterance === "undefined"
-  ) {
-    onEnd?.();
-    return;
-  }
-  try {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "ar" ? "ar-SA" : "en-US";
-    utterance.rate = 0.88;
-    utterance.volume = volume;
-    utterance.onstart = () => {
-      if (id === generation) onReady?.();
-    };
-    utterance.onend = () => {
-      if (id === generation) onEnd?.();
-    };
-    utterance.onerror = () => {
-      if (id === generation) onEnd?.();
-    };
-    onReady?.();
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    onEnd?.();
-  }
+  onEnd?.();
 }
 
 /**
@@ -154,7 +122,7 @@ function speakWithDeviceFallback(
  * 1. Stops any currently playing audio (single shared Audio element, zero overlap).
  * 2. Respects the app's sound on/off & volume setting.
  * 3. Hashes `text`, looks up `/audio/amina/<hash>.mp3` in manifest.json, and plays it.
- * 4. Only falls back to device voice if no Amina clip exists, logging the missing text in dev.
+ * 4. Never falls back to browser speechSynthesis so the user only ever hears Amina.
  */
 export function speak(
   text: string,
@@ -172,6 +140,7 @@ export function speak(
   }
 
   const lang = options?.lang ?? (isArabicText(clean) ? "ar" : "en");
+  void lang;
   const id = generation;
   const hash = hashVoiceText(clean);
 
@@ -180,7 +149,7 @@ export function speak(
     const clipUrl = manifest[hash];
     const audio = getSharedAudio();
     if (!clipUrl || !audio) {
-      speakWithDeviceFallback(clean, lang, id, options?.onEnd, options?.onReady);
+      reportMissingClip(clean, options?.onEnd);
       return;
     }
 
@@ -201,7 +170,7 @@ export function speak(
       settled = true;
       audio.onended = null;
       audio.onerror = null;
-      speakWithDeviceFallback(clean, lang, id, options?.onEnd, options?.onReady);
+      reportMissingClip(clean, options?.onEnd);
     };
     audio.src = clipUrl;
     const playPromise = audio.play();
@@ -210,18 +179,12 @@ export function speak(
         .then(() => {
           if (id === generation) options?.onReady?.();
         })
-        .catch((err: unknown) => {
+        .catch(() => {
           if (settled || id !== generation) return;
           settled = true;
           audio.onended = null;
           audio.onerror = null;
-          const name = (err as { name?: string } | null)?.name;
-          // Autoplay blocked or interrupted by a newer play — reset cleanly instead of stuck state / robotic fallback
-          if (name === "NotAllowedError" || name === "AbortError") {
-            options?.onEnd?.();
-            return;
-          }
-          speakWithDeviceFallback(clean, lang, id, options?.onEnd, options?.onReady);
+          options?.onEnd?.();
         });
     } else {
       options?.onReady?.();

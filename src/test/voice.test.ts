@@ -14,6 +14,7 @@ import {
   setVoiceVolume,
   speak,
   speakNow,
+  speakSequence,
   speakStep,
   stopSpeaking,
 } from "@/lib/speech";
@@ -109,11 +110,26 @@ describe("Amina pre-generated ElevenLabs voice", () => {
     expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
   });
 
-  it("falls back to device voice ONLY when no Amina clip exists", () => {
+  it("never falls back to browser speechSynthesis when no Amina clip exists", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    speakNow("This clip does not exist in manifest.");
-    expect(window.speechSynthesis.speak).toHaveBeenCalledTimes(1);
+    const onEnd = vi.fn();
+    speakNow("This clip does not exist in manifest.", "en", onEnd);
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it("plays sequential Amina clips back-to-back in speakSequence()", () => {
+    speakSequence(["Allah is One.", "Allah made the sun."], 140);
+    expect(FakeAudio.all[0]?.src).toBe(
+      `/audio/amina/${hashVoiceText("Allah is One.")}.mp3`
+    );
+    FakeAudio.all[0]?.onended?.();
+    vi.advanceTimersByTime(140);
+    expect(FakeAudio.all[0]?.src).toBe(
+      `/audio/amina/${hashVoiceText("Allah made the sun.")}.mp3`
+    );
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
   });
 
   it("plays English then Arabic after 250ms in speakStep()", () => {

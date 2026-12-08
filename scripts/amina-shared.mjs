@@ -208,6 +208,8 @@ export async function collectAllSpokenStrings() {
     "Try a different word.",
     "That one is the same in both. Look again.",
     "A match!",
+    "MashaAllah! Great job!",
+    "Amazing! You earned your reward!",
     "Great job! MashaAllah! You worked so hard and got a star!",
     "Movement break! Jump 3 times like a frog!",
     "Movement break! Reach up high to the sky, then touch your toes.",
@@ -349,6 +351,27 @@ export async function collectAllSpokenStrings() {
     add(w, "game:more-spell", "en");
     add(`${w}!`, "game:more-spell", "en");
     add(w.split("").join(", "), "game:more-spell", "en");
+  }
+  for (const t of [
+    "masjid", "Quran", "prayer beads", "moon", "star", "Kaaba", "water", "dua hands",
+    "palm tree", "camel", "apple", "basket", "lantern", "gift", "sun", "flower",
+  ]) {
+    add(`Pop the ${t}`, "game:balloon", "en");
+    add(`That is the ${t}.`, "game:balloon", "en");
+    add(`Find the ${t}`, "game:more-find", "en");
+    add(`Yes, the ${t}!`, "game:more-find", "en");
+  }
+  for (const g of ["fruit", "sky things", "animals", "wudu body parts", "things to read"]) {
+    add(`Yes! The others are ${g}.`, "game:odd", "en");
+  }
+  for (const pad of ["Kaaba", "moon", "star", "beads"]) {
+    add(pad, "game:simon", "en");
+  }
+  for (let n = 13; n <= 15; n++) {
+    add(String(n), "game:hop", "en");
+  }
+  for (let n = 2; n <= 19; n++) {
+    add(`${n}! You gave sadaqah.`, "game:sadaqah", "en");
   }
 
   return [...map.values()];

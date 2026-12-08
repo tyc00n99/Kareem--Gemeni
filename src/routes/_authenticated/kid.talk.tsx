@@ -3,7 +3,7 @@ import { useState } from "react";
 import { KidShell } from "@/components/KidShell";
 import { Button } from "@/components/ui/button";
 import { TALK_BOARD, type Tile } from "@/lib/talk-board";
-import { speakNow } from "@/lib/speech";
+import { speakNow, speakSequence } from "@/lib/speech";
 
 export const Route = createFileRoute("/_authenticated/kid/talk")({
   head: () => ({ meta: [{ title: "Talk board — Kareem Learning Explorer" }, { name: "description", content: "Communicate with picture choices and tap-to-hear phrases." }, { property: "og:title", content: "Talk board — Kareem Learning Explorer" }, { property: "og:description", content: "Communicate with picture choices and tap-to-hear phrases." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -31,7 +31,7 @@ function TalkPage() {
             </span>
           ))}
         </div>
-        <Button size="lg" className="h-14 rounded-2xl" disabled={!strip.length} onClick={() => speakNow(strip.map((t) => t.label).join(" "))}>
+        <Button size="lg" className="h-14 rounded-2xl" disabled={!strip.length} onClick={() => speakSequence(strip.map((t) => t.say ?? t.label))}>
           🔊 Say
         </Button>
         <Button size="lg" variant="kid" className="h-14 rounded-2xl" onClick={() => setStrip((s) => s.slice(0, -1))}>⬅️</Button>

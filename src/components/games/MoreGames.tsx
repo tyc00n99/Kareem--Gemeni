@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useGameSupport } from "@/components/games/kit";
+import { speakSequence } from "@/lib/speech";
 import { difficulty } from "@/lib/levels";
 import { SECTIONS } from "@/lib/content";
 
@@ -60,7 +61,9 @@ export function BalloonGame({ level, onDone }: GameProps) {
       const s = score + 1; setScore(s);
       if (s >= goal) finish(); else setTarget(pick(THINGS));
       setBalloons((b) => b.map((x) => (x.id === id ? { ...x, y: 110 + rand(30), it: pick(THINGS) } : x)));
-    } else g.say(`That is the ${it[1]}. Find the ${target[1]}.`);
+    } else if (!g.quiet) {
+      speakSequence([`That is the ${it[1]}.`, `Find the ${target[1]}`]);
+    }
   }
   return (
     <Frame title="🎈 Balloon Pop" msg={`Pop the ${target[0]} ${target[1]}! (${score}/${goal})`} value={score / goal}>

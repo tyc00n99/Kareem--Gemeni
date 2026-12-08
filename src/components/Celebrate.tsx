@@ -37,7 +37,7 @@ function MovementBreak({ move, quiet, onDone }: { move: { e: string; t: string }
 }
 
 function CelebrateInner({ reward, onAgain, quiet, still }: { reward?: string | null | undefined; onAgain?: (() => void) | undefined; quiet?: boolean | undefined; still?: boolean | undefined }) {
-  const msg = reward ? `Amazing! You earned ${reward}!` : "Great job! MashaAllah! You worked so hard and got a star!";
+  const msg = reward ? "Amazing! You earned your reward!" : "Great job! MashaAllah! You worked so hard and got a star!";
   useEffect(() => { if (!quiet) speak(msg); }, [msg, quiet]);
   return (
     <div className="flex flex-col items-center gap-6 rounded-3xl bg-card p-10 text-center shadow-soft">

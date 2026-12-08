@@ -83,6 +83,22 @@ export function speakStep(text: string, arabic?: string) {
   );
 }
 
+/** Play multiple Amina clips back-to-back without ever combining into an unrecorded phrase. */
+export function speakSequence(texts: string[], gapMs = 140) {
+  const items = texts.map((t) => normalizeSpokenText(t)).filter(Boolean);
+  if (!items.length || volume === 0 || typeof window === "undefined") return;
+  const playAt = (idx: number) => {
+    const item = items[idx];
+    if (!item) return;
+    speakNow(
+      item,
+      undefined,
+      idx + 1 < items.length ? () => afterVoice(gapMs, () => playAt(idx + 1)) : undefined
+    );
+  };
+  playAt(0);
+}
+
 export function stopSpeaking() {
   request++;
   stopVoice();
