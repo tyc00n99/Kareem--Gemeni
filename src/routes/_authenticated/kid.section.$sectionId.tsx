@@ -6,7 +6,7 @@ import { useMe } from "@/hooks/use-me";
 import { useAttempts, useChildSettings, useCustomLevels, useExtraLevels, useLearningProfile } from "@/hooks/use-kid";
 import { deriveExperience } from "@/lib/experience";
 import { bonusLessonsFor, customLevelToLesson } from "@/lib/extra-levels";
-import { isMastered, summarizeSessions } from "@/lib/mastery";
+import { sectionLockStates } from "@/lib/mastery";
 
 export const Route = createFileRoute("/_authenticated/kid/section/$sectionId")({
   loader: ({ params }) => {
@@ -40,9 +40,9 @@ function SectionPage() {
     ...(extra?.sections.includes(section.id) ? bonusLessonsFor(section.id) : []),
     ...(own ?? []).filter((r) => r.program === section.id).map(customLevelToLesson),
   ];
-  const status = lessons.map((l) => {
-    const s = summarizeSessions((attempts ?? []).filter((a) => a.lesson_id === l.id));
-    return { mastered: isMastered(s, settings?.mastery_pct ?? 80, settings?.mastery_sessions ?? 3), tried: s.length > 0 };
+  const status = sectionLockStates(lessons, attempts ?? [], {
+    masteryPct: settings?.mastery_pct ?? 80,
+    masterySessions: settings?.mastery_sessions ?? 3,
   });
 
   const exp = deriveExperience(settings, profile);

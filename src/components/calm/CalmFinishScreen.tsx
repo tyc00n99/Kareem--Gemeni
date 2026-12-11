@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Home, RotateCcw, Square, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Home, RotateCcw, Square, Volume2 } from "lucide-react";
 import { getServerVoiceState, getVoiceState, speak, speakNow, stopSpeaking, subscribeVoice } from "@/lib/speech";
 import { getClipVolume } from "@/lib/voice";
 import { WuduAnimatedArt } from "@/components/wudu/WuduAnimatedArt";
@@ -25,6 +25,7 @@ export function CalmFinishScreen({
   character = "kareem",
   reducedMotion = false,
   dim = false,
+  nextLesson,
   onAgain,
 }: {
   sectionId: string;
@@ -33,18 +34,19 @@ export function CalmFinishScreen({
     src: string;
     alt: string;
     fallbackEmoji: string;
-    videoSrc?: string;
-    blendMode?: "multiply" | "normal";
-    actionCue?: string;
+    videoSrc?: string | undefined;
+    blendMode?: "multiply" | "normal" | undefined;
+    actionCue?: string | undefined;
   };
-  useWuduAnimatedArt?: boolean;
-  destinationLabel?: string;
-  quiet?: boolean;
-  skipInitialSpeak?: boolean;
-  steps?: SteppingStoneStep[];
-  character?: PathCharacter;
-  reducedMotion?: boolean;
-  dim?: boolean;
+  useWuduAnimatedArt?: boolean | undefined;
+  destinationLabel?: string | undefined;
+  quiet?: boolean | undefined;
+  skipInitialSpeak?: boolean | undefined;
+  steps?: SteppingStoneStep[] | undefined;
+  character?: PathCharacter | undefined;
+  reducedMotion?: boolean | undefined;
+  dim?: boolean | undefined;
+  nextLesson?: { id: string; title: string } | undefined;
   onAgain: () => void;
 }) {
   const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
@@ -112,7 +114,24 @@ export function CalmFinishScreen({
           <h1 className="text-2xl font-extrabold leading-[1.25] text-[var(--wudu-ink)] sm:text-3xl md:text-4xl">
             MashaAllah! Great job!
           </h1>
+          {nextLesson && (
+            <p className="text-base font-bold text-[var(--wudu-water)]">
+              Next level is open!
+            </p>
+          )}
           <div className="mt-1 flex flex-wrap justify-center gap-3 md:mt-2 md:justify-start">
+            {nextLesson && (
+              <Link
+                to="/kid/lesson/$lessonId"
+                params={{ lessonId: nextLesson.id }}
+                onClick={() => stopSpeaking()}
+                aria-label={`Open next level: ${nextLesson.title}`}
+                className="wudu-focus inline-flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-[var(--wudu-water)] px-6 text-lg font-extrabold text-white transition-colors hover:bg-[var(--wudu-water-hover)]"
+              >
+                <span>Next: {nextLesson.title}</span>
+                <ArrowRight className="size-5 shrink-0" aria-hidden />
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => {

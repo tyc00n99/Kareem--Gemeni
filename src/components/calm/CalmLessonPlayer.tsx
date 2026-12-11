@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, LoaderCircle, Square, Volume2 } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import type { Lesson } from "@/lib/content";
 import { nextStepPrompt, PROMPT_LEVELS, stepHistory, type Prompt, type StepAttempt } from "@/lib/aba";
+import { isMastered, summarizeSessions, type Attempt } from "@/lib/mastery";
 import { deriveExperience } from "@/lib/experience";
 import {
   getServerVoiceState,
@@ -36,7 +37,15 @@ import "@/components/wudu/wudu.css";
  * - Fixed Back / Hear / Next bottom bar (>=60x60px touch targets, safe-area aware)
  * - Preserves Wudu's looping animations/videos, ABA attempt recording, and immediate Amina voice playback.
  */
-export function CalmLessonPlayer({ lesson, childId }: { lesson: Lesson; childId: string }) {
+export function CalmLessonPlayer({
+  lesson,
+  childId,
+  nextLesson,
+}: {
+  lesson: Lesson;
+  childId: string;
+  nextLesson?: { id: string; title: string } | undefined;
+}) {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const { data: attempts } = useAttempts(childId);
@@ -84,9 +93,12 @@ export function CalmLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
   const [i, setI] = useState(0);
   const [done, setDone] = useState(false);
   const [skipFinishSpeak, setSkipFinishSpeak] = useState(false);
+  const [unlockedNext, setUnlockedNext] = useState(false);
   const [tapPulseKey, setTapPulseKey] = useState(0);
   const [saving] = useState(false);
   const spokenKeyRef = useRef<string | null>(null);
+  const pendingInsertsRef = useRef<PromiseLike<unknown>[]>([]);
+  const sessionAttemptsRef = useRef<Attempt[]>([]);
 
   const step = steps[i];
   const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
@@ -177,9 +189,37 @@ export function CalmLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
       const nextIdx = i + 1;
       setI(nextIdx);
       speakStepImmediate(steps[nextIdx], `${sessionId}-${nextIdx}`);
-      void supabase.from("attempts").insert(attemptPayload).then(() => {});
+      sessionAttemptsRef.current.push({
+        lesson_id: lesson.id,
+        session_id: sessionId,
+        prompt_level: startPrompt,
+        correct: true,
+        created_at: new Date().toISOString(),
+        step_index: i,
+        step_key: step.key!,
+      });
+      pendingInsertsRef.current.push(supabase.from("attempts").insert(attemptPayload).then(() => {}));
       return;
     }
+
+    sessionAttemptsRef.current.push({
+      lesson_id: lesson.id,
+      session_id: sessionId,
+      prompt_level: startPrompt,
+      correct: true,
+      created_at: new Date().toISOString(),
+      step_index: i,
+      step_key: step.key!,
+    });
+    const combined = [
+      ...(attempts ?? []).filter((a) => a.lesson_id === lesson.id),
+      ...sessionAttemptsRef.current,
+    ];
+    const masteredNow = isMastered(
+      summarizeSessions(combined),
+      settings?.mastery_pct ?? 80,
+      settings?.mastery_sessions ?? 3,
+    );
 
     const canSpeakFinish = !quiet && profile?.praise !== false && getClipVolume() > 0;
     if (canSpeakFinish) {
@@ -188,10 +228,12 @@ export function CalmLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
     } else {
       setSkipFinishSpeak(false);
     }
+    setUnlockedNext(masteredNow);
     setDone(true);
 
     void (async () => {
-      await supabase.from("attempts").insert(attemptPayload);
+      pendingInsertsRef.current.push(supabase.from("attempts").insert(attemptPayload).then(() => {}));
+      await Promise.all(pendingInsertsRef.current);
       if (profile?.token_board !== false) {
         await award();
       }
@@ -223,9 +265,13 @@ export function CalmLessonPlayer({ lesson, childId }: { lesson: Lesson; childId:
         character={character}
         reducedMotion={reduced}
         dim={exp.dim}
+        nextLesson={unlockedNext ? nextLesson : undefined}
         onAgain={() => {
           const nextSession = crypto.randomUUID();
           spokenKeyRef.current = null;
+          pendingInsertsRef.current = [];
+          sessionAttemptsRef.current = [];
+          setUnlockedNext(false);
           setSkipFinishSpeak(false);
           setSessionId(nextSession);
           setI(0);

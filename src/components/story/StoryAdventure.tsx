@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Lesson } from "@/lib/content";
 import { SECTIONS } from "@/lib/content";
 import type { Prompt } from "@/lib/aba";
+import { isMastered, summarizeSessions, type Attempt } from "@/lib/mastery";
 import {
   getServerVoiceState,
   getVoiceState,
@@ -22,7 +23,7 @@ import {
   adventureFor, storyStepKey, withChoiceCount,
   type Interaction, type Item,
 } from "@/lib/story-adventures";
-import { useAwardToken, useChildSettings, useLearningProfile } from "@/hooks/use-kid";
+import { useAttempts, useAwardToken, useChildSettings, useLearningProfile } from "@/hooks/use-kid";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 import { storyBackdrop } from "@/lib/story-backdrops";
@@ -419,10 +420,19 @@ function InteractionView({ x, ctx, onDone }: { x: Interaction; ctx: Ctx; onDone:
 const LEVEL_CHOICES: Record<string, number> = { beginner: 2, intermediate: 3, advanced: 4 };
 
 /** Story Adventures player: narrated scenes that pause for playable moments. */
-export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: string }) {
+export function StoryAdventure({
+  lesson,
+  childId,
+  nextLesson,
+}: {
+  lesson: Lesson;
+  childId: string;
+  nextLesson?: { id: string; title: string } | undefined;
+}) {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const adv = useMemo(() => adventureFor(lesson), [lesson]);
+  const { data: attempts } = useAttempts(childId);
   const { data: settings } = useChildSettings(childId);
   const { data: profile } = useLearningProfile(childId);
   const award = useAwardToken(childId);
@@ -454,7 +464,10 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
   const [solved, setSolved] = useState(false);
   const [hintNow, setHintNow] = useState(0);
   const [tapPulseKey, setTapPulseKey] = useState(0);
+  const [unlockedNext, setUnlockedNext] = useState(false);
   const [done, setDone] = useState(false);
+  const pendingInsertsRef = useRef<PromiseLike<unknown>[]>([]);
+  const sessionAttemptsRef = useRef<Attempt[]>([]);
   const scene = adv.scenes[i]!;
   const x = scene.interaction;
   const backdropVideo = resolveStoryBackdropVideo(backdrop);
@@ -496,8 +509,19 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
       setI(i + 1);
       return;
     }
+    const combined = [
+      ...(attempts ?? []).filter((a) => a.lesson_id === lesson.id),
+      ...sessionAttemptsRef.current,
+    ];
+    const masteredNow = isMastered(
+      summarizeSessions(combined),
+      settings?.mastery_pct ?? 80,
+      settings?.mastery_sessions ?? 3,
+    );
+    setUnlockedNext(masteredNow);
     setDone(true);
     void (async () => {
+      await Promise.all(pendingInsertsRef.current);
       if (profile?.token_board !== false) {
         await award();
       }
@@ -535,11 +559,32 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
   function onSolved(r: Result) {
     if (!x || solved) return;
     setSolved(true);
-    // Learning data is saved quietly in the background — no data screens for the child.
-    void supabase.from("attempts").insert({
-      child_id: childId, lesson_id: lesson.id, session_id: sessionId, step_index: i,
-      step_key: storyStepKey(x), prompt_level: r.prompt, correct: r.correct, opportunities: r.tries,
+    const stepKey = storyStepKey(x);
+    sessionAttemptsRef.current.push({
+      lesson_id: lesson.id,
+      session_id: sessionId,
+      prompt_level: r.prompt,
+      correct: r.correct,
+      created_at: new Date().toISOString(),
+      step_index: i,
+      step_key: stepKey,
     });
+    // Learning data is saved quietly in the background — no data screens for the child.
+    pendingInsertsRef.current.push(
+      supabase
+        .from("attempts")
+        .insert({
+          child_id: childId,
+          lesson_id: lesson.id,
+          session_id: sessionId,
+          step_index: i,
+          step_key: stepKey,
+          prompt_level: r.prompt,
+          correct: r.correct,
+          opportunities: r.tries,
+        })
+        .then(() => {}),
+    );
   }
 
   if (done) {
@@ -562,7 +607,11 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
         character={character}
         reducedMotion={reduced}
         dim={exp.dim}
+        nextLesson={unlockedNext ? nextLesson : undefined}
         onAgain={() => {
+          pendingInsertsRef.current = [];
+          sessionAttemptsRef.current = [];
+          setUnlockedNext(false);
           setSessionId(crypto.randomUUID());
           setI(0);
           setDone(false);

@@ -77,7 +77,7 @@ function ProgressPage() {
       {me && (me.role === "parent" || me.role === "teacher") && <AssignTasks childId={childId} meId={me.id} />}
 
       <h2 className="mt-8 text-xl font-bold">Lessons</h2>
-      <p className="text-sm text-muted-foreground">Mastered = {pct}% of steps done without help, {n} sessions in a row.</p>
+      <p className="text-sm text-muted-foreground">Mastered = {pct}% of steps done without help, {n} sessions in a row. Levels after the first in each section open once the previous level is mastered.</p>
       <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-muted text-left">

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Lock } from "lucide-react";
+import { toast } from "sonner";
 import type { Lesson, Section } from "@/lib/content";
 import { WuduIllustration } from "@/components/wudu/WuduIllustration";
 import { CalmAnimatedArt } from "@/components/calm/CalmAnimatedArt";
@@ -9,7 +10,37 @@ import "@/components/wudu/wudu.css";
 type LessonStatus = {
   mastered: boolean;
   tried: boolean;
+  locked?: boolean | undefined;
+  qualifyingStreak?: number | undefined;
+  sessionsNeeded?: number | undefined;
+  requiredLessonTitle?: string | undefined;
 };
+
+function MasteryStreakPips({
+  streak,
+  needed,
+}: {
+  streak: number;
+  needed: number;
+}) {
+  if (streak <= 0 || needed <= 0) return null;
+  return (
+    <div
+      className="mt-1.5 flex items-center gap-1"
+      aria-label={`${streak} of ${needed} independent mastery sessions completed`}
+    >
+      {Array.from({ length: needed }, (_, idx) => (
+        <span
+          key={idx}
+          aria-hidden
+          className={`h-1.5 w-4 rounded-full transition-colors ${
+            idx < streak ? "bg-[var(--wudu-sage)]" : "bg-[var(--wudu-border)]"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
 
 /**
  * Calm, low-stimulation section view shared across all 8 sections:
@@ -130,6 +161,12 @@ export function CalmSectionView({
                   <span key={idx} className="size-2 rounded-full bg-[var(--wudu-water)]/30" />
                 ))}
               </div>
+              {!status[0]?.mastered && (
+                <MasteryStreakPips
+                  streak={status[0]?.qualifyingStreak ?? 0}
+                  needed={status[0]?.sessionsNeeded ?? 3}
+                />
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {status[0]?.mastered && (
@@ -155,6 +192,54 @@ export function CalmSectionView({
             {restLessons.map((lesson, idx) => {
               const st = status[idx + 1];
               const thumb = resolveSectionLessonThumb(lesson);
+              const isLocked = Boolean(st?.locked);
+
+              if (isLocked) {
+                const unlockHint = st?.requiredLessonTitle
+                  ? `Master "${st.requiredLessonTitle}" to open`
+                  : "Master the previous level to open";
+                return (
+                  <button
+                    key={lesson.id}
+                    type="button"
+                    aria-disabled="true"
+                    aria-label={`${lesson.title} — locked. ${unlockHint}`}
+                    onClick={() =>
+                      toast.info(
+                        st?.requiredLessonTitle
+                          ? `Master "${st.requiredLessonTitle}" to open this level.`
+                          : "Master the level before this to open this level.",
+                      )
+                    }
+                    className="wudu-card wudu-focus flex min-h-[88px] w-full cursor-not-allowed items-center gap-4 border-dashed border-[var(--wudu-border)] bg-[var(--wudu-surface)]/75 p-4 text-left opacity-85"
+                  >
+                    <div className="wudu-art-frame size-16 shrink-0 overflow-hidden p-1 opacity-65 grayscale-[30%]">
+                      <WuduIllustration
+                        src={thumb.src}
+                        alt={thumb.alt}
+                        fallbackEmoji={lesson.emoji}
+                        className="size-full rounded-xl object-cover"
+                        emojiClassName="flex size-full items-center justify-center text-3xl"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-lg font-bold leading-snug text-[var(--wudu-muted)]">
+                        {lesson.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs font-semibold text-[var(--wudu-muted)]/90">
+                        {unlockHint}
+                      </span>
+                    </div>
+                    <span
+                      aria-hidden
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--wudu-water-soft)]/80 text-[var(--wudu-muted)]"
+                    >
+                      <Lock className="size-4" />
+                    </span>
+                  </button>
+                );
+              }
+
               return (
                 <Link
                   key={lesson.id}
@@ -172,9 +257,17 @@ export function CalmSectionView({
                       emojiClassName="flex size-full items-center justify-center text-3xl"
                     />
                   </div>
-                  <span className="min-w-0 flex-1 text-lg font-bold leading-snug text-[var(--wudu-ink)]">
-                    {lesson.title}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-lg font-bold leading-snug text-[var(--wudu-ink)]">
+                      {lesson.title}
+                    </span>
+                    {!st?.mastered && (
+                      <MasteryStreakPips
+                        streak={st?.qualifyingStreak ?? 0}
+                        needed={st?.sessionsNeeded ?? 3}
+                      />
+                    )}
+                  </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {st?.mastered ? (
                       <span

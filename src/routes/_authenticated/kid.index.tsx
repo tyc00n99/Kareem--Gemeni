@@ -4,10 +4,11 @@ import { KidShell } from "@/components/KidShell";
 import { TokenBoard } from "@/components/TokenBoard";
 import { SignOutButton } from "@/components/SignOutButton";
 import { useMe } from "@/hooks/use-me";
-import { useAssignments, useAttempts, useChildSettings, useCustomLessons, useLearningProfile } from "@/hooks/use-kid";
+import { useAssignments, useAttempts, useChildSettings, useCustomLessons, useCustomLevels, useExtraLevels, useLearningProfile } from "@/hooks/use-kid";
 import { TASKS } from "@/lib/task-library";
-import { LESSONS, SECTIONS, GAMES_IMAGE, findLesson } from "@/lib/content";
-import { isMastered, summarizeSessions } from "@/lib/mastery";
+import { LESSONS, SECTIONS, GAMES_IMAGE, findLesson, lessonsFor } from "@/lib/content";
+import { bonusLessonsFor, customLevelToLesson } from "@/lib/extra-levels";
+import { isMastered, sectionLockStates, summarizeSessions } from "@/lib/mastery";
 import { Mascot } from "@/components/Mascot";
 import { CalmFirstCard, CalmKidLessonRow } from "@/components/calm/CalmTopicCard";
 import worldMap from "@/assets/world-map.jpg";
@@ -30,19 +31,41 @@ function KidHome() {
   const { data: custom } = useCustomLessons();
   const { data: assigned } = useAssignments(me?.id);
   const { data: profile } = useLearningProfile(me?.id);
+  const { data: extra } = useExtraLevels(me?.id);
+  const { data: ownLevels } = useCustomLevels(me?.id);
   const simple = profile?.simplified_layout ?? false;
   const pathway = useMemo(() => (profile?.pathway ?? ["wudu-steps", "prayer-steps"]).flatMap((id) => { const l = findLesson(id); return l ? [l] : []; }), [profile?.pathway]);
   const tasks = useMemo(() => [...new Set((assigned ?? []).map((a) => a.task_id))].flatMap((id) => TASKS.filter((t) => t.id === id)), [assigned]);
+
+  const lockedIds = useMemo(() => {
+    const locked = new Set<string>();
+    const opts = {
+      masteryPct: settings?.mastery_pct ?? 80,
+      masterySessions: settings?.mastery_sessions ?? 3,
+    };
+    for (const s of SECTIONS) {
+      const sectionLessons = [
+        ...lessonsFor(s.id),
+        ...(extra?.sections.includes(s.id) ? bonusLessonsFor(s.id) : []),
+        ...(ownLevels ?? []).filter((r) => r.program === s.id).map(customLevelToLesson),
+      ];
+      for (const st of sectionLockStates(sectionLessons, attempts ?? [], opts)) {
+        if (st.locked) locked.add(st.lessonId);
+      }
+    }
+    return locked;
+  }, [attempts, settings?.mastery_pct, settings?.mastery_sessions, extra?.sections, ownLevels]);
 
   const nextLessons = useMemo(() => {
     const all = [...new Map([...pathway, ...tasks, ...(custom ?? []), ...LESSONS].map((l) => [l.id, l])).values()];
     return all
       .filter((l) => {
+        if (lockedIds.has(l.id)) return false;
         const s = summarizeSessions((attempts ?? []).filter((a) => a.lesson_id === l.id));
         return !isMastered(s, settings?.mastery_pct ?? 80, settings?.mastery_sessions ?? 3);
       })
       .slice(0, simple ? 2 : 3);
-  }, [attempts, custom, settings, tasks, pathway]);
+  }, [attempts, custom, settings, tasks, pathway, lockedIds, simple]);
 
   const first = nextLessons[0];
   // Lessons already shown in "First / After that" aren't listed again below.

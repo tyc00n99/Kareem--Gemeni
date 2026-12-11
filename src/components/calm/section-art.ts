@@ -48,17 +48,17 @@ export type CalmArt = {
   src: string;
   alt: string;
   /** Optional looping MP4 path verified present under public/videos/ */
-  videoSrc?: string;
+  videoSrc?: string | undefined;
   /** Sensory-safe layered SVG/CSS motion overlay for high-res watercolor frames without an MP4 clip. */
-  motionOverlay?: CalmMotionOverlay;
+  motionOverlay?: CalmMotionOverlay | undefined;
   /** "multiply" for white-background character videos so margins melt seamlessly; "normal" for full-bleed scenic scenes. */
-  blendMode?: "multiply" | "normal";
+  blendMode?: "multiply" | "normal" | undefined;
   /** Short 2–3 word calm movement guide pill shown at bottom-left of the animated card. */
-  actionCue?: string;
+  actionCue?: string | undefined;
   /** Optional subtle pacing or directional cue (e.g. 1-2-3 dhikr pace on Ruku/Sujood, RTL on Quran, L/R on Salam). */
-  cueKind?: CalmArtCueKind;
+  cueKind?: CalmArtCueKind | undefined;
   /** Allow 0.65x slow-motion toggle for instructional body/hand actions. */
-  allowSlow?: boolean;
+  allowSlow?: boolean | undefined;
 };
 
 const DESTINATION_LABELS: Record<string, string> = {

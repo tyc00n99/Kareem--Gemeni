@@ -4,10 +4,10 @@ import type { WuduActionKind } from "@/components/wudu/wudu-art";
 export type PathCharacter = "kareem" | "noor";
 
 export interface SteppingStoneStep {
-  key?: string;
+  key?: string | undefined;
   text: string;
-  emoji?: string;
-  action?: WuduActionKind | string;
+  emoji?: string | undefined;
+  action?: WuduActionKind | string | undefined;
 }
 
 export interface SteppingStonePathProps {

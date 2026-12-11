@@ -67,3 +67,80 @@ export function lessonStatus(sessions: SessionSummary[], pct = 80, n = 3): Lesso
   if (sessions.length >= 2 && last!.score < 0.3) return "needs-help";
   return "learning";
 }
+
+export type MasteryLockOptions = {
+  masteryPct?: number;
+  masterySessions?: number;
+  unlockAll?: boolean;
+};
+
+export type SectionLessonLockState = {
+  lessonId: string;
+  mastered: boolean;
+  tried: boolean;
+  locked: boolean;
+  sessionsCount: number;
+  qualifyingStreak: number;
+  sessionsNeeded: number;
+  masteryPct: number;
+  requiredLessonId?: string | undefined;
+  requiredLessonTitle?: string | undefined;
+};
+
+/**
+ * Derive per-lesson lock/unlock states for an ordered section list.
+ * Level 1 is always open; every subsequent level opens once the immediately
+ * preceding level hits the child's mastery threshold (or if already mastered).
+ */
+export function sectionLockStates(
+  lessons: readonly { id: string; title: string }[],
+  attempts: readonly Attempt[],
+  options: MasteryLockOptions = {},
+): SectionLessonLockState[] {
+  const masteryPct = options.masteryPct ?? 80;
+  const sessionsNeeded = options.masterySessions ?? 3;
+  const unlockAll = Boolean(options.unlockAll);
+
+  const byLesson = new Map<string, Attempt[]>();
+  for (const a of attempts) {
+    const list = byLesson.get(a.lesson_id);
+    if (list) list.push(a);
+    else byLesson.set(a.lesson_id, [a]);
+  }
+
+  let prevMastered = true;
+  let prevLesson: { id: string; title: string } | undefined;
+
+  return lessons.map((lesson) => {
+    const sessions = summarizeSessions(byLesson.get(lesson.id) ?? []);
+    const mastered = isMastered(sessions, masteryPct, sessionsNeeded);
+    let streak = 0;
+    for (let idx = sessions.length - 1; idx >= 0; idx--) {
+      if (sessions[idx]!.score * 100 >= masteryPct) streak++;
+      else break;
+    }
+    const qualifyingStreak = Math.min(sessionsNeeded, streak);
+    const unlocked = mastered || prevMastered || unlockAll;
+    const locked = !unlocked;
+    const state: SectionLessonLockState = {
+      lessonId: lesson.id,
+      mastered,
+      tried: sessions.length > 0,
+      locked,
+      sessionsCount: sessions.length,
+      qualifyingStreak,
+      sessionsNeeded,
+      masteryPct,
+      requiredLessonId: locked ? prevLesson?.id : undefined,
+      requiredLessonTitle: locked ? prevLesson?.title : undefined,
+    };
+    prevMastered = mastered;
+    prevLesson = { id: lesson.id, title: lesson.title };
+    return state;
+  });
+}
+
+/** Pick the first open unmastered lesson (or first open lesson if all are mastered). */
+export function activeUnlockedLessonId(states: readonly SectionLessonLockState[]): string | undefined {
+  return states.find((s) => !s.locked && !s.mastered)?.lessonId ?? states.find((s) => !s.locked)?.lessonId;
+}

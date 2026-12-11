@@ -80,8 +80,8 @@ export function WuduAnimatedArt({
   alt: string;
   fallbackEmoji: string;
   action: WuduActionKind;
-  customImageUrl?: string;
-  videoSrc?: string;
+  customImageUrl?: string | undefined;
+  videoSrc?: string | undefined;
 }) {
   const repeats = repeatTarget(action);
   const [paused, setPaused] = useState(false);

@@ -240,17 +240,17 @@ export function CalmAnimatedArt({
   src: string;
   alt: string;
   fallbackEmoji: string;
-  videoSrc?: string;
-  motionOverlay?: CalmMotionOverlay;
-  blendMode?: "multiply" | "normal";
-  actionCue?: string;
-  cueKind?: CalmArtCueKind;
-  allowSlow?: boolean;
-  customImageUrl?: string;
-  reducedMotion?: boolean;
-  externalPaused?: boolean;
-  tapPulseKey?: number;
-  compact?: boolean;
+  videoSrc?: string | undefined;
+  motionOverlay?: CalmMotionOverlay | undefined;
+  blendMode?: "multiply" | "normal" | undefined;
+  actionCue?: string | undefined;
+  cueKind?: CalmArtCueKind | undefined;
+  allowSlow?: boolean | undefined;
+  customImageUrl?: string | undefined;
+  reducedMotion?: boolean | undefined;
+  externalPaused?: boolean | undefined;
+  tapPulseKey?: number | undefined;
+  compact?: boolean | undefined;
 }) {
   const osReduced = usePrefersReducedMotion();
   const initialReduced = Boolean(reducedMotion || osReduced);
