@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import hero from "@/assets/hero.jpg";
 import { SECTIONS } from "@/lib/content";
 import { Button } from "@/components/ui/button";
-import { WuduTopicCard } from "@/components/wudu/WuduTopicCard";
+import { CalmTopicCard } from "@/components/calm/CalmTopicCard";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,19 +47,9 @@ function Landing() {
         <section className="py-10">
           <h2 className="text-3xl font-bold">What children learn</h2>
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-            {SECTIONS.map((s) =>
-              s.id === "wudu" ? (
-                <WuduTopicCard key={s.id} section={s} />
-              ) : (
-                <div key={s.id} className="overflow-hidden rounded-3xl bg-card shadow-soft">
-                  <img src={s.image} alt="" loading="lazy" width={816} height={816} className="aspect-square w-full object-cover" />
-                  <div className="p-4">
-                    <p className="font-display text-lg font-bold">{s.title}</p>
-                    <p className="text-sm text-muted-foreground">{s.blurb}</p>
-                  </div>
-                </div>
-              ),
-            )}
+            {SECTIONS.map((s) => (
+              <CalmTopicCard key={s.id} section={s} />
+            ))}
           </div>
         </section>
 

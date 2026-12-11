@@ -1,11 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { KidShell } from "@/components/KidShell";
-import { LessonPlayer } from "@/components/LessonPlayer";
 import { StoryAdventure } from "@/components/story/StoryAdventure";
-import { WuduShell } from "@/components/wudu/WuduShell";
-import { WuduLessonPlayer } from "@/components/wudu/WuduLessonPlayer";
+import { CalmShell } from "@/components/calm/CalmShell";
+import { CalmLessonPlayer } from "@/components/calm/CalmLessonPlayer";
 import { isStoryLesson } from "@/lib/story-adventures";
-import { findLesson } from "@/lib/content";
+import { findLesson, findSection } from "@/lib/content";
 import { useMe } from "@/hooks/use-me";
 import { useCustomLessons, useCustomLevels } from "@/hooks/use-kid";
 import { customLevelToLesson, findBonusLesson } from "@/lib/extra-levels";
@@ -22,24 +20,21 @@ function LessonPage() {
   const { data: levels, isLoading: l2 } = useCustomLevels(me?.id);
   const own = levels?.find((r) => `cl-${r.id}` === lessonId);
   const lesson = findLesson(lessonId) ?? findBonusLesson(lessonId) ?? (own ? customLevelToLesson(own) : undefined) ?? custom?.find((l) => l.id === lessonId);
-  if (lesson?.section === "wudu" && me) {
-    return (
-      <WuduShell backTo="/kid/section/wudu" backLabel="Wudu" withBottomBar>
-        <WuduLessonPlayer key={lesson.id} lesson={lesson} childId={me.id} />
-      </WuduShell>
-    );
-  }
+  const section = lesson ? findSection(lesson.section) : undefined;
+  const backTarget = section ? { sectionId: section.id } : ("/kid" as const);
+  const backLabel = section?.title ?? "Home";
+
   return (
-    <KidShell back>
+    <CalmShell backTo={backTarget} backLabel={backLabel} withBottomBar={!!lesson}>
       {lesson && me ? (
         isStoryLesson(lesson) ? (
           <StoryAdventure key={lesson.id} lesson={lesson} childId={me.id} />
         ) : (
-          <LessonPlayer key={lesson.id} lesson={lesson} childId={me.id} />
+          <CalmLessonPlayer key={lesson.id} lesson={lesson} childId={me.id} />
         )
       ) : (
-        <p className="p-10 text-center text-muted-foreground">{isLoading || l2 ? "Loading…" : "Lesson not found"}</p>
+        <p className="p-10 text-center text-[var(--wudu-muted)]">{isLoading || l2 ? "Loading…" : "Lesson not found"}</p>
       )}
-    </KidShell>
+    </CalmShell>
   );
 }

@@ -1,5 +1,6 @@
 const AMINA_CACHE = "kareem-amina-audio-v1";
-const WUDU_VIDEO_CACHE = "kareem-wudu-videos-v1";
+const VIDEO_CACHE = "kareem-section-videos-v2";
+const IMAGE_CACHE = "kareem-section-images-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -11,7 +12,18 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k === "kareem-wudu-videos-v1")
+            .map((k) => caches.delete(k))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -22,8 +34,10 @@ self.addEventListener("fetch", (event) => {
   let cacheName = null;
   if (url.pathname.startsWith("/audio/amina/")) {
     cacheName = AMINA_CACHE;
-  } else if (url.pathname.startsWith("/videos/wudu/")) {
-    cacheName = WUDU_VIDEO_CACHE;
+  } else if (url.pathname.startsWith("/videos/")) {
+    cacheName = VIDEO_CACHE;
+  } else if (url.pathname.startsWith("/images/")) {
+    cacheName = IMAGE_CACHE;
   }
   if (!cacheName) {
     return;

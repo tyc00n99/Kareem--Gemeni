@@ -1,21 +1,42 @@
 import { deriveExperience } from "@/lib/experience";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, LoaderCircle, Pause, Play, SlidersHorizontal, Square, Volume2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Lesson } from "@/lib/content";
 import { SECTIONS } from "@/lib/content";
 import type { Prompt } from "@/lib/aba";
-import { prepareSpeech, speak, speakStep, stopSpeaking } from "@/lib/speech";
+import {
+  getServerVoiceState,
+  getVoiceState,
+  prepareSpeech,
+  speak,
+  speakNow,
+  speakStep,
+  stopSpeaking,
+  subscribeVoice,
+} from "@/lib/speech";
+import { getClipVolume } from "@/lib/voice";
 import {
   adventureFor, storyStepKey, withChoiceCount,
   type Interaction, type Item,
 } from "@/lib/story-adventures";
 import { useAwardToken, useChildSettings, useLearningProfile } from "@/hooks/use-kid";
-import { Button } from "@/components/ui/button";
-import { Celebrate } from "@/components/Celebrate";
-import { Mascot } from "@/components/Mascot";
+import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 import { storyBackdrop } from "@/lib/story-backdrops";
+import { SteppingStonePath, type PathCharacter } from "@/components/wudu/SteppingStonePath";
+import { CalmAnimatedArt } from "@/components/calm/CalmAnimatedArt";
+import { CalmFinishScreen } from "@/components/calm/CalmFinishScreen";
+import {
+  resolveSectionFinishArt,
+  resolveStoryBackdropVideo,
+  resolveStoryMotionOverlay,
+  sectionDestinationLabel,
+} from "@/components/calm/section-art";
+import { toast } from "sonner";
+import "@/components/wudu/wudu.css";
 
 export type Result = { correct: boolean; prompt: Prompt; tries: number };
 type Ctx = { say: (t: string) => void; reduced: boolean; waitSec: number; errorless: boolean; choices: number; hintNow: number };
@@ -47,10 +68,10 @@ function Tile({ item, onClick, hinted, faded, done, big, className, children, hi
       disabled={faded || done}
       aria-label={item.label}
       className={cn(
-        "flex min-h-28 flex-col items-center justify-center gap-1 rounded-3xl border-4 border-transparent bg-card p-3 shadow-soft transition-all active:scale-95",
-        hinted && "border-primary ring-4 ring-primary/30",
+        "wudu-focus calm-interactive-card flex min-h-28 flex-col items-center justify-center gap-1 rounded-3xl border-2 border-[var(--wudu-border)] bg-[var(--wudu-surface)] p-3 shadow-soft transition-all",
+        hinted && "border-[var(--wudu-water)] ring-4 ring-[var(--wudu-water)]/30",
         faded && "opacity-25",
-        done && "border-success bg-success/15",
+        done && "border-[var(--wudu-sage)] bg-[var(--wudu-sage-soft)]",
         className,
       )}
     >
@@ -372,7 +393,7 @@ function Memory({ x, ctx, onDone }: Props<"memory">) {
                 } else { p.miss(); setTimeout(() => setOpen([]), 900); }
               }
             }}>
-            {shown ? c.t.emoji : "⭐"}
+            {shown ? c.t.emoji : "🌙"}
           </button>
         );
       })}
@@ -399,16 +420,31 @@ const LEVEL_CHOICES: Record<string, number> = { beginner: 2, intermediate: 3, ad
 
 /** Story Adventures player: narrated scenes that pause for playable moments. */
 export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: string }) {
+  const navigate = useNavigate();
+  const { data: me } = useMe();
   const adv = useMemo(() => adventureFor(lesson), [lesson]);
   const { data: settings } = useChildSettings(childId);
   const { data: profile } = useLearningProfile(childId);
   const award = useAwardToken(childId);
   const qc = useQueryClient();
-  const backdrop = storyBackdrop(lesson, SECTIONS.find((s) => s.id === lesson.section)?.image);
+  const sectionImage = SECTIONS.find((s) => s.id === lesson.section)?.image ?? "";
+  const backdrop = storyBackdrop(lesson, sectionImage) ?? sectionImage;
 
   const exp = deriveExperience(settings, profile);
   const quiet = !exp.autoSpeech;
   const reduced = exp.reduced;
+  const voiceState = useSyncExternalStore(subscribeVoice, getVoiceState, getServerVoiceState);
+  const character: PathCharacter = /noor/i.test(
+    `${me?.profile?.display_name ?? ""} ${me?.profile?.kid_username ?? ""}`,
+  )
+    ? "noor"
+    : "kareem";
+  const pathSteps = useMemo(
+    () => adv.scenes.map((s, idx) => ({ key: String(idx), text: s.text, emoji: s.emoji })),
+    [adv.scenes],
+  );
+  const destinationLabel = sectionDestinationLabel(lesson.section);
+
   const [choices, setChoices] = useState(LEVEL_CHOICES[profile?.skill_level ?? ""] ?? 3);
   useEffect(() => { if (profile?.skill_level) setChoices(LEVEL_CHOICES[profile.skill_level] ?? 3); }, [profile?.skill_level]);
 
@@ -417,9 +453,12 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
   const [paused, setPaused] = useState(false);
   const [solved, setSolved] = useState(false);
   const [hintNow, setHintNow] = useState(0);
-  const [done, setDone] = useState<null | { reward: string | null }>(null);
+  const [tapPulseKey, setTapPulseKey] = useState(0);
+  const [done, setDone] = useState(false);
   const scene = adv.scenes[i]!;
   const x = scene.interaction;
+  const backdropVideo = resolveStoryBackdropVideo(backdrop);
+  const backdropOverlay = resolveStoryMotionOverlay(backdrop);
 
   const say = (t: string) => { if (!quiet && !paused) speak(t); };
 
@@ -448,11 +487,49 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
 
   async function go(dir: 1 | -1) {
     stopSpeaking();
-    if (dir === -1) return setI((n) => Math.max(0, n - 1));
-    if (i + 1 < adv.scenes.length) return setI(i + 1);
-    const reached = profile?.token_board === false ? false : await award();
-    qc.invalidateQueries({ queryKey: ["attempts", childId] });
-    setDone({ reward: reached ? (settings?.reward_name ?? "a reward") : null });
+    if (dir === -1) {
+      if (i > 0) setI(i - 1);
+      else navigate({ to: "/kid/section/$sectionId", params: { sectionId: lesson.section } });
+      return;
+    }
+    if (i + 1 < adv.scenes.length) {
+      setI(i + 1);
+      return;
+    }
+    setDone(true);
+    void (async () => {
+      if (profile?.token_board !== false) {
+        await award();
+      }
+      qc.invalidateQueries({ queryKey: ["attempts", childId] });
+    })();
+  }
+
+  function handleHearScene() {
+    setTapPulseKey((k) => k + 1);
+    if (voiceState !== "idle") {
+      stopSpeaking();
+      return;
+    }
+    if (getClipVolume() === 0) {
+      toast.info("Voice is muted. Tap Calm in the top right to turn voice on.");
+      return;
+    }
+    setPaused(false);
+    speakStep(scene.text, scene.arabic);
+  }
+
+  function handleHearArabic() {
+    if (!scene.arabic) return;
+    if (voiceState !== "idle") {
+      stopSpeaking();
+      return;
+    }
+    if (getClipVolume() === 0) {
+      toast.info("Voice is muted. Tap Calm in the top right to turn voice on.");
+      return;
+    }
+    speakNow(scene.arabic, "ar");
   }
 
   function onSolved(r: Result) {
@@ -466,12 +543,30 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
   }
 
   if (done) {
+    const finishArt = resolveSectionFinishArt(lesson);
     return (
-      <Celebrate
-        reward={done.reward}
+      <CalmFinishScreen
+        sectionId={lesson.section}
+        lessonTitle={adv.title}
+        art={{
+          src: backdrop,
+          alt: adv.title,
+          fallbackEmoji: adv.emoji,
+          videoSrc: finishArt.videoSrc ?? backdropVideo,
+          blendMode: finishArt.blendMode ?? "normal",
+          actionCue: finishArt.actionCue,
+        }}
+        destinationLabel={destinationLabel}
         quiet={quiet || profile?.praise === false}
-        still={!exp.celebrations}
-        onAgain={() => { setSessionId(crypto.randomUUID()); setI(0); setDone(null); }}
+        steps={pathSteps}
+        character={character}
+        reducedMotion={reduced}
+        dim={exp.dim}
+        onAgain={() => {
+          setSessionId(crypto.randomUUID());
+          setI(0);
+          setDone(false);
+        }}
       />
     );
   }
@@ -479,68 +574,168 @@ export function StoryAdventure({ lesson, childId }: { lesson: Lesson; childId: s
   const ctx: Ctx = { say, reduced, waitSec: paused ? 99999 : Math.max(3, profile?.wait_time_sec ?? 6), errorless: profile?.errorless ?? true, choices, hintNow };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-3xl">{adv.emoji}</span>
-        <div className="mr-auto">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">Story Adventure</p>
-          <h1 className="text-2xl font-bold md:text-3xl">{adv.title}</h1>
+    <div className="space-y-4 pt-1">
+      {/* Subtle title + SteppingStonePath progress + calm controls */}
+      <div className="flex flex-col items-center gap-2 text-center">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <h1 className="text-lg font-bold text-[var(--wudu-muted)] md:text-xl">{adv.title}</h1>
+          <button
+            type="button"
+            onClick={() => { stopSpeaking(); setPaused((v) => !v); }}
+            aria-pressed={paused}
+            aria-label={paused ? "Resume story" : "Pause story"}
+            className="wudu-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-3 text-xs font-bold text-[var(--wudu-muted)] transition-colors hover:bg-[var(--wudu-water-soft)]"
+          >
+            {paused ? <Play className="size-3.5 fill-current" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
+            <span>{paused ? "Resume" : "Pause"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setChoices((c) => (c >= 4 ? 2 : c + 1))}
+            aria-label="Change difficulty"
+            className="wudu-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-3 text-xs font-bold text-[var(--wudu-muted)] transition-colors hover:bg-[var(--wudu-water-soft)]"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden />
+            <span>{choices} choices</span>
+          </button>
         </div>
-        <Button variant="outline" className="rounded-full" onClick={() => { setPaused(false); speakStep(scene.text, scene.arabic); }} aria-label="Replay narration" disabled={exp.voiceVolume === 0}>🔊 Replay</Button>
-        <Button variant="outline" className="rounded-full" onClick={() => { stopSpeaking(); setPaused((v) => !v); }} aria-pressed={paused}>{paused ? "▶ Resume" : "⏸ Pause"}</Button>
-        <Button variant="outline" className="rounded-full" onClick={() => setChoices((c) => (c >= 4 ? 2 : c + 1))} aria-label="Change difficulty">🎚️ {choices} choices</Button>
+
+        <SteppingStonePath
+          steps={pathSteps}
+          current={i}
+          character={character}
+          reducedMotion={reduced}
+          dim={exp.dim}
+          destinationLabel={destinationLabel}
+        />
       </div>
 
-      <div className="flex gap-1.5" aria-label={`Part ${i + 1} of ${adv.scenes.length}`}>
-        {adv.scenes.map((s, k) => (
-          <span key={k} className={cn("h-3 flex-1 rounded-full", k < i ? "bg-success" : k === i ? "bg-primary" : "bg-muted")}>
-            <span className="sr-only">{s.interaction ? "game" : "story"}</span>
-          </span>
-        ))}
-      </div>
+      {/* Main calm story stage */}
+      <article
+        key={`${sessionId}-${i}`}
+        className="wudu-step-enter md:grid md:grid-cols-[1.15fr_1fr] md:items-center md:gap-8"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleHearScene}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handleHearScene();
+            }
+          }}
+          aria-label={`Hear story part: ${scene.text}`}
+          className="wudu-card wudu-focus calm-interactive-card block w-full cursor-pointer overflow-hidden p-3 text-left transition-colors hover:border-[var(--wudu-water)]/50 sm:p-4"
+        >
+          <div className="wudu-art-frame flex h-[27dvh] max-h-[250px] min-h-[165px] w-full items-center justify-center overflow-hidden p-2 md:h-[36dvh] md:max-h-[320px]">
+            <CalmAnimatedArt
+              src={backdrop}
+              alt={adv.title}
+              fallbackEmoji={scene.emoji}
+              videoSrc={backdropVideo}
+              motionOverlay={backdropOverlay}
+              blendMode="normal"
+              actionCue="Calm story scene"
+              reducedMotion={reduced}
+              externalPaused={paused}
+              tapPulseKey={tapPulseKey}
+            />
+          </div>
+        </div>
 
-      {/* Story stage */}
-      <div className="relative overflow-hidden rounded-[2rem] shadow-soft">
-        {backdrop && <img src={backdrop} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" width={1280} height={896} />}
-        <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background/95" />
-        <div className="relative flex min-h-56 flex-col items-center justify-center gap-3 p-6 text-center">
-          {(scene.scenery ?? []).map((e, k) => (
-            <span key={`${i}-${k}`} aria-hidden className={cn("absolute text-4xl opacity-70", !reduced && "animate-float", k === 0 ? "left-6 top-6" : k === 1 ? "right-8 top-10" : "bottom-8 left-10")} style={{ animationDelay: `${k * 0.7}s` }}>{e}</span>
-          ))}
-          <span key={`main-${i}-${sessionId}`} className={cn("text-8xl drop-shadow", !reduced && "animate-pop")}>{scene.emoji}</span>
-          <p className="max-w-xl rounded-2xl bg-card/90 px-5 py-3 text-xl font-semibold leading-snug md:text-2xl">{scene.text}</p>
+        <div className="mt-4 flex flex-col items-center justify-center gap-3 px-2 text-center md:mt-0 md:items-start md:gap-4 md:px-4 md:text-left">
+          <p className="text-[1.5rem] font-extrabold leading-[1.4] tracking-tight text-[var(--wudu-ink)] sm:text-[1.75rem]">
+            {scene.text}
+          </p>
+
           {scene.arabic && (
-            <div className="rounded-2xl bg-card/90 px-5 py-3">
-              <p dir="rtl" lang="ar" className="text-2xl">{scene.arabic}</p>
-              {scene.translit && <p className="text-sm italic text-muted-foreground">{scene.translit}</p>}
-            </div>
+            <button
+              type="button"
+              onClick={handleHearArabic}
+              aria-label={`Hear Arabic: ${scene.translit ?? scene.arabic}`}
+              className="wudu-focus inline-flex flex-col items-center rounded-2xl border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-4 py-2 text-center transition-colors hover:bg-[var(--wudu-water-soft)] md:items-start md:px-5 md:py-3 md:text-left"
+            >
+              <span dir="rtl" lang="ar" className="font-arabic text-2xl leading-relaxed text-[var(--wudu-ink)] sm:text-3xl md:text-4xl">
+                {scene.arabic}
+              </span>
+              {scene.translit && (
+                <span className="mt-0.5 text-sm font-semibold italic text-[var(--wudu-muted)] md:mt-1 md:text-base">
+                  {scene.translit}
+                </span>
+              )}
+            </button>
           )}
         </div>
-      </div>
+      </article>
 
       {/* Playable moment */}
       {x && (
-        <div key={`${x.id}-${sessionId}-${choices}`} className={cn("space-y-4 rounded-[2rem] bg-secondary/40 p-4 md:p-6", !reduced && "animate-pop")}>
-          <div className="flex items-center gap-3">
-            <Mascot size={64} mood={solved ? "cheer" : "think"} say={solved ? "MashaAllah! Let's keep going." : x.prompt} />
-          </div>
+        <div key={`${x.id}-${sessionId}-${choices}`} className="wudu-card space-y-4 p-4 md:p-6">
+          <p className="text-center text-lg font-extrabold text-[var(--wudu-ink)] md:text-left">
+            {solved ? "MashaAllah! Let's keep going." : x.prompt}
+          </p>
           <InteractionView x={x} ctx={ctx} onDone={onSolved} />
           {!solved && (
             <div className="flex justify-center">
-              <Button variant="ghost" className="rounded-full" onClick={() => setHintNow((n) => n + 1)}>💡 Show me a hint</Button>
+              <button
+                type="button"
+                onClick={() => setHintNow((n) => n + 1)}
+                className="wudu-focus inline-flex min-h-[44px] items-center rounded-full border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-4 text-sm font-bold text-[var(--wudu-water)] hover:bg-[var(--wudu-water-soft)]"
+              >
+                Show me a hint
+              </button>
             </div>
           )}
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <Button size="lg" variant="outline" className="rounded-full" disabled={i === 0} onClick={() => go(-1)}>◀ Back</Button>
-        {x && !solved ? (
-          <Button size="lg" variant="outline" className="rounded-full" onClick={() => go(1)}>Skip ⏭</Button>
-        ) : (
-          <Button size="lg" variant="kid" className="rounded-full px-8" onClick={() => go(1)}>{i + 1 === adv.scenes.length ? "Finish 🌟" : "Next ▶"}</Button>
-        )}
-      </div>
+      {/* Fixed Bottom Navigation Bar — Back / Hear / Next */}
+      <nav
+        aria-label="Story navigation"
+        className="wudu-bottom-bar wudu-safe-bottom fixed inset-x-0 bottom-0 z-30 px-4 pt-3"
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-label={i > 0 ? "Previous story part" : "Back to lessons"}
+            className="wudu-focus inline-flex min-h-[60px] min-w-[88px] items-center justify-center gap-2 rounded-2xl border border-[var(--wudu-border)] bg-[var(--wudu-surface)] px-4 text-lg font-bold text-[var(--wudu-ink)] transition-colors hover:bg-[var(--wudu-sand-soft)]"
+          >
+            <ArrowLeft className="size-5 shrink-0" aria-hidden />
+            <span>Back</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleHearScene}
+            aria-label={voiceState === "idle" ? "Hear this story part" : "Stop voice"}
+            aria-pressed={voiceState !== "idle"}
+            className={`wudu-focus inline-flex min-h-[60px] max-w-[240px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--wudu-water)]/30 bg-[var(--wudu-water-soft)] px-5 text-lg font-extrabold text-[var(--wudu-water)] transition-colors hover:bg-[var(--wudu-water-soft)]/80 ${
+              voiceState === "playing" ? "wudu-hear-glow" : ""
+            }`}
+          >
+            {voiceState === "loading" ? (
+              <LoaderCircle className="size-5 shrink-0 animate-spin" aria-hidden />
+            ) : voiceState === "playing" ? (
+              <Square className="size-5 shrink-0 fill-current" aria-hidden />
+            ) : (
+              <Volume2 className="size-6 shrink-0" aria-hidden />
+            )}
+            <span>{voiceState === "idle" ? "Hear" : "Stop"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-label={x && !solved ? "Skip activity" : i + 1 < adv.scenes.length ? "Next story part" : "Finish story"}
+            className="wudu-focus inline-flex min-h-[60px] min-w-[88px] items-center justify-center gap-2 rounded-2xl bg-[var(--wudu-water)] px-5 text-lg font-extrabold text-white transition-colors hover:bg-[var(--wudu-water-hover)]"
+          >
+            <span>{x && !solved ? "Skip" : "Next"}</span>
+            <ArrowRight className="size-5 shrink-0" aria-hidden />
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
